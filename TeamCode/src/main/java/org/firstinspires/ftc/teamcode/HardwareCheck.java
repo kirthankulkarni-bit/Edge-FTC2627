@@ -31,9 +31,10 @@ public class HardwareCheck extends LinearOpMode {
 
     private static final double TEST_POWER = 0.3;
 
-    // Every motor name used anywhere in our code.
+    // Every motor name used anywhere in our code (Control Hub 0-3 = drive, Expansion Hub 0 = intake;
+    // launcher and feeder are for a future launcher and show as MISSING until it is built).
     private static final String[] MOTORS = {
-            "leftFront", "leftBack", "rightFront", "rightBack", "intake", "launcher", "feeder"
+            "frontLeft", "frontRight", "backLeft", "backRight", "intake", "launcher", "feeder"
     };
 
     @Override

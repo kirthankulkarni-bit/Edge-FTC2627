@@ -32,7 +32,8 @@ missing from the robot configuration, so everything runs before the robot is bui
 | File | What it is |
 |------|------------|
 | `BiobuzzAuto` (+ `BiobuzzAutoRed` / `BiobuzzAutoBlue`) | Main auto. Routes FULL / THREE_TIPS / NEAR_TWICE / PRELOAD_PARK / PARK_ONLY and a start delay, picked with the dpad in INIT. Path drawn in `paths/biobuzz-red-auto.pp` |
-| `BiobuzzTeleOp` | Main TeleOp: drive, field-centric toggle, intake, launcher, Limelight auto-aim, rumble alerts |
+| `DriveTeleOp` ("Drive TeleOp") | **Current main TeleOp**: drive, R2 slow mode, odometry reset, intake toggle/reverse. Autos queue it next |
+| `BiobuzzTeleOp` | Full TeleOp for later: Drive TeleOp's controls + launcher, Limelight auto-aim, field-centric, rumble alerts |
 | `Intake` | Counts POLLEN (beam-break `intakeBeam`), never holds more than 4 (G407) |
 | `Launcher` | Flywheel (`launcher`) + feeder (`feeder`), velocity PIDF |
 | `TagAligner` | Limelight (`limelight`) AprilTag tx/ty for our CELLs |
@@ -44,30 +45,33 @@ missing from the robot configuration, so everything runs before the robot is bui
 | `pedro/Constants`, `pedro/Tuning` | Pedro config (TODOs) and tuner registration (web page http://192.168.43.1:10158) |
 | `PIDF` | Generic PIDF controller for future position mechanisms (arm, hood, turret) |
 | `PanelsView` | Panels dashboard: field drawing + telemetry (http://192.168.43.1:8001) |
-| `PedroAuto`, `StraferTeleOp` | Simple Pedro test auto, and a drive-only backup TeleOp |
+| `PedroAuto` | Simple Pedro test auto (12 in, turn 180, 12 in) |
 
-## Hardware
+## Hardware (BIOBUZZ bot)
 
-- **Controller:** REV Control Hub
-- **Driver station:** REV Driver Hub
-- **Chassis:** goBILDA Strafer (mecanum)
-- **Drive motors:** goBILDA 312 RPM (537.7 ticks per rev). Confirm before relying on this.
-- **Wheels:** goBILDA 96 mm mecanum (3.78 in diameter). Confirm before relying on this.
-- **Encoders:** drive encoder cables may NOT be plugged in yet. Check before writing encoder-dependent code. Pedro needs working localization.
-- **Localizer:** goBILDA Pinpoint (chosen). I2C port and config name not confirmed yet.
+- **Hubs:** REV Control Hub + Expansion Hub. Battery → switch → Control Hub XT30; Control Hub's 2nd XT30 → Expansion Hub; RS485 data link between them.
+- **Driver station:** REV Driver Hub, two gamepads (driver = gamepad 1 via Start+A, operator = gamepad 2 via Start+B).
+- **Drive:** mecanum, goBILDA Yellow Jacket ~412 RPM, encoders plugged into matching Control Hub encoder ports. Wheel size not confirmed (code assumes 96 mm).
+- **Intake:** one roller motor on the Expansion Hub. No beam-break yet, so pieces are not counted automatically.
+- **Odometry:** goBILDA Pinpoint + two 4-bar pods. X pod (forward/back) at the BACK → Pinpoint X port; Y pod (left/right) at the FRONT → Pinpoint Y port. Pinpoint on Control Hub I2C bus 1 (bus 0 is the built-in IMU). Pod offsets still to be measured, in mm from center (X offset: left +; Y offset: front +).
+- **Not on the robot yet:** launcher, feeder, beam-break, Limelight. Their code falls back to simulation / skips.
 
-### Motor config (Driver Hub robot configuration)
+### Robot configuration (Driver Hub) - names are case-sensitive
 
-| Port | Name         | Direction |
-|------|--------------|-----------|
-| 0    | `leftFront`  | REVERSE   |
-| 1    | `leftBack`   | REVERSE   |
-| 2    | `rightFront` | FORWARD   |
-| 3    | `rightBack`  | FORWARD   |
+| Hub | Port | Name | Device |
+|-----|------|------|--------|
+| Control Hub | Motor 0 | `frontLeft` | Front left drive (REVERSE in code) |
+| Control Hub | Motor 1 | `frontRight` | Front right drive (FORWARD) |
+| Control Hub | Motor 2 | `backLeft` | Back left drive (REVERSE) |
+| Control Hub | Motor 3 | `backRight` | Back right drive (FORWARD) |
+| Expansion Hub | Motor 0 | `intake` | Intake roller |
+| Control Hub | I2C bus 1 | `pinpoint` | goBILDA Pinpoint Odometry Computer |
 
-All code must use these exact names.
+All code must use these exact names. Drive directions are the usual goBILDA setup and still need confirming on the robot (wheels off the ground; if forward spins the robot, swap left/right directions).
 
 ## Known issues and history
+
+(Items 1-4 are from the earlier Strafer practice robot, kept for history.)
 
 1. **Strafing felt inverted** in TeleOp. Fixed with `STRAFE_DIRECTION = -1.0`.
 2. **Auto kept driving straight and never stopped.** Likely cause: `RUN_TO_POSITION` with no encoder cables, so the target was never reached. Fixed with timed driving by default plus a safety timeout.

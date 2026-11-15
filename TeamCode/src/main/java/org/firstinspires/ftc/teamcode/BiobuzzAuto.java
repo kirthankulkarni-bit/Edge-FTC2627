@@ -378,6 +378,8 @@ public abstract class BiobuzzAuto extends OpMode {
 
     private void leaveFlower(Path toShoot, State nextState) {
         intake.stop();
+        // No beam-break on the robot yet: nothing was counted, so assume the intake filled up.
+        if (!intake.hasSensor()) intake.setCount(Intake.MAX_PIECES);
         launcher.spinUp();  // spin up on the way to the shooting spot
         follower.follow(toShoot);
         next(nextState);

@@ -2,6 +2,7 @@ package org.firstinspires.ftc.teamcode;
 
 import com.bylazar.configurables.annotations.Configurable;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.DigitalChannel;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.util.ElapsedTime;
@@ -13,9 +14,13 @@ import com.qualcomm.robotcore.util.ElapsedTime;
  * clear to broken, one POLLEN has entered. As soon as the count reaches MAX_PIECES the intake
  * runs backwards for a moment (to push out a 5th piece already touching the rollers) and stops.
  *
- * Missing hardware is handled so the auto still runs before the mechanism is built:
+ * Wiring: intake roller motor on Expansion Hub motor port 0, configured as "intake".
+ *
+ * Missing hardware is handled so code runs before everything is built:
  *   no "intake" motor      -> nothing spins
- *   no "intakeBeam" sensor -> pieces are counted by time (SIM_SECONDS_PER_PIECE)
+ *   no "intakeBeam" sensor -> nothing is counted automatically, so the intake never stops by
+ *                             itself; the operator fixes the count with the dpad. (Our robot has
+ *                             no beam-break yet.) SIMULATE_WITHOUT_SENSOR=true fakes counting by time.
  * Telemetry from countSource() says which one is in use.
  *
  * Other sensors work the same way: a distance sensor ("piece present when < X cm") or a color
@@ -29,10 +34,13 @@ public class Intake {
     public static double INTAKE_POWER = 1.0;
     public static double EJECT_POWER = -0.6;         // brief reverse after the 4th piece
     public static double EJECT_SECONDS = 0.15;
-    public static double SIM_SECONDS_PER_PIECE = 0.35; // used only when no beam-break is configured
+    public static double REVERSE_POWER = -1.0;       // operator's "clear a jam"
+    public static boolean MOTOR_REVERSED = false;    // TODO: set true if "intake" spins outward
+    public static boolean SIMULATE_WITHOUT_SENSOR = false;
+    public static double SIM_SECONDS_PER_PIECE = 0.35; // only with SIMULATE_WITHOUT_SENSOR
     // ==================================================
 
-    private enum Mode { OFF, INTAKING, EJECTING }
+    private enum Mode { OFF, INTAKING, EJECTING, REVERSING }
 
     private final DcMotor motor;          // null if not configured
     private final DigitalChannel beam;    // null if not configured
@@ -42,11 +50,17 @@ public class Intake {
     private final ElapsedTime timer = new ElapsedTime();
 
     public Intake(HardwareMap hw) {
-        motor = hw.tryGet(DcMotor.class, "intake");            // TODO: match robot configuration
-        beam = hw.tryGet(DigitalChannel.class, "intakeBeam");  // TODO: match robot configuration
-        if (motor != null) motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        motor = hw.tryGet(DcMotor.class, "intake");            // Expansion Hub motor port 0
+        beam = hw.tryGet(DigitalChannel.class, "intakeBeam");  // not on the robot yet
+        if (motor != null) {
+            motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+            motor.setDirection(MOTOR_REVERSED ? DcMotorSimple.Direction.REVERSE : DcMotorSimple.Direction.FORWARD);
+        }
         if (beam != null) beam.setMode(DigitalChannel.Mode.INPUT);
     }
+
+    /** Run the roller backwards to clear a jam. Counting is paused; call stop() to end. */
+    public void reverse() { mode = Mode.REVERSING; }
 
     /** Start pulling POLLEN in. Does nothing if already full. */
     public void start() {
@@ -73,6 +87,9 @@ public class Intake {
                 setPower(EJECT_POWER);
                 if (timer.seconds() > EJECT_SECONDS) mode = Mode.OFF;
                 break;
+            case REVERSING:
+                setPower(REVERSE_POWER);
+                break;
             case OFF:
                 setPower(0);
                 break;
@@ -88,8 +105,8 @@ public class Intake {
             lastBroken = broken;
             return entered;
         }
-        // Simulated: one piece every SIM_SECONDS_PER_PIECE.
-        if (timer.seconds() > SIM_SECONDS_PER_PIECE) {
+        // No sensor: count nothing (unless simulating one piece every SIM_SECONDS_PER_PIECE).
+        if (SIMULATE_WITHOUT_SENSOR && timer.seconds() > SIM_SECONDS_PER_PIECE) {
             timer.reset();
             return true;
         }
@@ -102,8 +119,13 @@ public class Intake {
 
     public boolean isFull() { return count >= MAX_PIECES; }
     public boolean isRunning() { return mode != Mode.OFF; }
+    public boolean isIntaking() { return mode == Mode.INTAKING; }
+    public boolean hasSensor() { return beam != null; }
     public int count() { return count; }
     /** Set after launching (0) or at the start of auto (preloads). */
     public void setCount(int n) { count = n; }
-    public String countSource() { return beam != null ? "beam-break" : "SIMULATED (no intakeBeam)"; }
+    public String countSource() {
+        if (beam != null) return "beam-break";
+        return SIMULATE_WITHOUT_SENSOR ? "SIMULATED (no intakeBeam)" : "manual (no intakeBeam)";
+    }
 }

@@ -16,7 +16,7 @@ import org.firstinspires.ftc.teamcode.pedro.Constants;
  *
  * Do not run on the robot until pedro/Constants.java has real tuned values (no TODOs left).
  */
-@Autonomous(name = "Pedro Auto", group = "Practice", preselectTeleOp = "Strafer TeleOp")
+@Autonomous(name = "Pedro Auto", group = "Practice", preselectTeleOp = "Drive TeleOp")
 public class PedroAuto extends OpMode {
 
     // ================= TUNING SECTION =================

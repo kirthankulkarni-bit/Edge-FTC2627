@@ -45,8 +45,8 @@ public class BiobuzzTeleOp extends LinearOpMode {
     // Drive (same feel as Drive TeleOp)
     private static final double STRAFE_DIRECTION = -1.0; // our fix for inverted strafing; +1 if it goes the wrong way
     private static final double TURN_DIRECTION = 1.0;
-    private static final double INPUT_GAIN = 1.0;
-    private static final double STRAFE_BOOST = 1.1;
+    private static final double INPUT_GAIN = 1.25;  // our fix for TeleOp feeling slow
+    private static final double STRAFE_BOOST = 1.15;
     private static final double SPEED_NORMAL = 1.0;
     private static final double SPEED_SLOW = 0.35;       // hold R2
     private static final double TRIGGER_PRESSED = 0.3;

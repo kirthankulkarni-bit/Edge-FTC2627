@@ -40,7 +40,8 @@ public class DriveTeleOp extends LinearOpMode {
     private static final DcMotorSimple.Direction RIGHT_DIRECTION = DcMotorSimple.Direction.FORWARD;
     private static final double STRAFE_DIRECTION = -1.0; // our fix for inverted strafing; +1 if it goes the wrong way
     private static final double TURN_DIRECTION = 1.0;    // -1 if turning goes the wrong way
-    private static final double STRAFE_BOOST = 1.1;      // mecanum strafes slower; a small boost evens it out
+    private static final double STRAFE_BOOST = 1.15;     // mecanum strafes slower; a small boost evens it out
+    private static final double INPUT_GAIN = 1.25;       // our fix for TeleOp feeling slow: full power sooner on the stick
     private static final double SPEED_NORMAL = 1.0;
     private static final double SPEED_SLOW = 0.35;       // hold R2
     private static final double TRIGGER_PRESSED = 0.3;   // how far R2 must be pulled to count
@@ -102,10 +103,10 @@ public class DriveTeleOp extends LinearOpMode {
             boolean slow  = gamepad1.right_trigger > TRIGGER_PRESSED;  // R2
             double speed  = slow ? SPEED_SLOW : SPEED_NORMAL;
 
-            double fl = drive + strafe + turn;
-            double bl = drive - strafe + turn;
-            double fr = drive - strafe - turn;
-            double br = drive + strafe - turn;
+            double fl = (drive + strafe + turn) * INPUT_GAIN;
+            double bl = (drive - strafe + turn) * INPUT_GAIN;
+            double fr = (drive - strafe - turn) * INPUT_GAIN;
+            double br = (drive + strafe - turn) * INPUT_GAIN;
             // Scale down together if any wheel would go over 100%, so the robot keeps its direction.
             double max = Math.max(1.0, Math.max(Math.max(Math.abs(fl), Math.abs(bl)),
                     Math.max(Math.abs(fr), Math.abs(br))));

@@ -34,8 +34,8 @@ public abstract class BiobuzzAuto extends OpMode {
 
     // ================= TUNING SECTION =================
     // Red-side poses {x, y, heading deg}. Blue is computed by mirror() in pose().
-    static final double[] START      = {56, 9, 90};    // touching audience wall, facing the HIVE
-    static final double[] SHOOT_NEAR = {56, 22, 90};   // ~28 in from the HIVE base, raised CELL ahead
+    static final double[] START      = {57, 9, 90};    // touching audience wall, facing the HIVE; left edge on the 48 in tile seam
+    static final double[] SHOOT_NEAR = {57, 22, 90};   // straight ahead of START, ~28 in from the HIVE base
     static final double[] FLOWER     = {16, 47, 180};  // facing the Red Alliance FLOWER (wall, y 43.7-50.4)
     // Far-side trip, split in two (see buildPaths() for why):
     static final double[] CORRIDOR   = {24, 100, 270}; // end of the straight run up the side corridor

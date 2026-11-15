@@ -38,7 +38,7 @@ public class DriveTeleOp extends LinearOpMode {
     // Motor directions: goBILDA mecanum usually needs the LEFT side reversed.
     private static final DcMotorSimple.Direction LEFT_DIRECTION = DcMotorSimple.Direction.REVERSE;
     private static final DcMotorSimple.Direction RIGHT_DIRECTION = DcMotorSimple.Direction.FORWARD;
-    private static final double STRAFE_DIRECTION = 1.0;  // -1 if strafing goes the wrong way
+    private static final double STRAFE_DIRECTION = -1.0; // our fix for inverted strafing; +1 if it goes the wrong way
     private static final double TURN_DIRECTION = 1.0;    // -1 if turning goes the wrong way
     private static final double STRAFE_BOOST = 1.1;      // mecanum strafes slower; a small boost evens it out
     private static final double SPEED_NORMAL = 1.0;

@@ -80,7 +80,7 @@ public class Constants {
 
         // ESTIMATES from the spec sheet, until the tuner measures the real robot:
         //   ~412 RPM Yellow Jackets / 60 = 6.9 rev/s; with 96 mm (3.78 in) mecanum wheels
-        //   6.9 rev/s * (3.78 in * pi) = ~81 in/s free speed. (TODO: confirm wheel size.)
+        //   6.9 rev/s * (3.78 in * pi) = ~81 in/s free speed (goBILDA 96 mm mecanum).
         //   Real robots reach ~75% of free speed forward, and mecanum strafes ~80% of that.
         c.maxAchievableForwardVelocity.set(61.0);  // TODO: ForesightTuner, inches per second
         c.maxAchievableStrafeVelocity.set(49.0);   // TODO: ForesightTuner, inches per second

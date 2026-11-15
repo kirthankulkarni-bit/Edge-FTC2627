@@ -51,7 +51,7 @@ missing from the robot configuration, so everything runs before the robot is bui
 
 - **Hubs:** REV Control Hub + Expansion Hub. Battery → switch → Control Hub XT30; Control Hub's 2nd XT30 → Expansion Hub; RS485 data link between them.
 - **Driver station:** REV Driver Hub, two gamepads (driver = gamepad 1 via Start+A, operator = gamepad 2 via Start+B).
-- **Drive:** mecanum, goBILDA Yellow Jacket ~412 RPM, encoders plugged into matching Control Hub encoder ports. Wheel size not confirmed (code assumes 96 mm).
+- **Drive:** mecanum, goBILDA Yellow Jacket ~412 RPM, encoders plugged into matching Control Hub encoder ports. Wheels: standard goBILDA mecanum (96 mm).
 - **Intake:** one roller motor on the Expansion Hub. No beam-break yet, so pieces are not counted automatically.
 - **Odometry:** goBILDA Pinpoint + two 4-bar pods. X pod (forward/back) at the BACK → Pinpoint X port; Y pod (left/right) at the FRONT → Pinpoint Y port. Pinpoint on Control Hub I2C bus 1 (bus 0 is the built-in IMU). Pod offsets still to be measured, in mm from center (X offset: left +; Y offset: front +).
 - **Not on the robot yet:** launcher, feeder, beam-break, Limelight. Their code falls back to simulation / skips.

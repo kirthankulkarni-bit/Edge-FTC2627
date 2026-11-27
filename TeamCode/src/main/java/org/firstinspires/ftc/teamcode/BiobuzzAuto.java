@@ -61,6 +61,11 @@ public abstract class BiobuzzAuto extends OpMode {
     static final int    ALIGN_STABLE_LOOPS  = 3;   // must be inside tolerance this many loops in a row
     static final double ALIGN_GAIN          = 0.8; // fraction of tx corrected per update (<1 avoids overshoot)
     static final double CAMERA_TX_OFFSET_DEG = 0;  // TODO: tx reading when the launcher is truly on target
+
+    // X/Y ONLY: the robot never turns. Every move is straight forward/back or a straight strafe,
+    // and the heading stays at START's heading the whole auto. The Limelight only sets flywheel
+    // speed; it does not rotate the robot. Set false to go back to the turning paths.
+    static final boolean XY_ONLY = true;
     // ==================================================
 
     /** Alliance-partner deconfliction: pick in INIT with dpad left/right. */
@@ -91,7 +96,8 @@ public abstract class BiobuzzAuto extends OpMode {
     private Launcher launcher;
     private TagAligner aligner;
 
-    private Route route = Route.FULL;
+    // X/Y ONLY default: preloads + park is the route that fully works without turning.
+    private Route route = XY_ONLY ? Route.PRELOAD_PARK : Route.FULL;
     private double startDelay = 0;
     private boolean lastUp, lastDown, lastLeft, lastRight;
 
@@ -155,6 +161,7 @@ public abstract class BiobuzzAuto extends OpMode {
     // ---------------------------------------------------------------- PATHS
 
     private void buildPaths() {
+        if (XY_ONLY) { buildXyPaths(); return; }
         start = pose(START);
         shootNear = pose(SHOOT_NEAR);
         flower = pose(FLOWER);
@@ -218,6 +225,52 @@ public abstract class BiobuzzAuto extends OpMode {
         parkFromStart = parkVia(start, sideLane);
     }
 
+    /** Red-side point {x, y} at the fixed heading (mirrored for blue like every other pose). */
+    private Pose c(double x, double y) {
+        return pose(new double[]{x, y, START[2]});
+    }
+
+    /** Every leg is a pure x move or a pure y move, heading held constant. Waypoints keep it off the HIVE. */
+    private Path xy(Pose... pts) {
+        double h = pts[0].heading();
+        Path[] legs = new Path[pts.length - 1];
+        for (int i = 0; i < legs.length; i++) legs[i] = line(pts[i], pts[i + 1]).constant(h);
+        return path(legs);
+    }
+
+    private void buildXyPaths() {
+        start = pose(START);
+        shootNear = pose(SHOOT_NEAR);
+        flower = pose(FLOWER);
+        shootFar = pose(SHOOT_FAR);
+        park = pose(PARK);
+        int[] redNear = {34, 37}, redFar = {30, 33}, blueFar = {42, 45}, blueNear = {38, 41};
+        cell1 = isRed() ? redNear : blueFar;
+
+        toShoot1 = xy(start, shootNear);                                        // forward only
+        toFlower = xy(shootNear, c(FLOWER[0], SHOOT_NEAR[1]), flower);          // strafe left, then forward
+
+        boolean farSecond = route == Route.FULL || route == Route.THREE_TIPS;
+        if (farSecond) {
+            shot2 = shootFar;
+            cell2 = isRed() ? redFar : blueNear;
+            toShoot2 = xy(flower, c(CORRIDOR[0], FLOWER[1]), c(CORRIDOR[0], SHOOT_FAR[1]), shootFar);
+        } else {
+            shot2 = shootNear;
+            cell2 = cell1;
+            toShoot2 = xy(flower, c(FLOWER[0], SHOOT_NEAR[1]), shootNear);      // back, then strafe right
+        }
+
+        Pose flower2 = pose(FLOWER_2);
+        toFlower2 = xy(shootFar, c(FLOWER_2[0], SHOOT_FAR[1]), flower2);
+        toShoot3 = xy(flower2, c(CORRIDOR[0], FLOWER_2[1]), c(CORRIDOR[0], SHOOT_NEAR[1]), shootNear);
+
+        toPark = farSecond
+                ? xy(shot2, c(PARK[0], SHOOT_FAR[1]), park)
+                : xy(shot2, c(SIDE_LANE[0], SHOOT_NEAR[1]), c(SIDE_LANE[0], PARK[1]), park);
+        parkFromStart = xy(start, c(SIDE_LANE[0], START[1]), c(SIDE_LANE[0], PARK[1]), park);
+    }
+
     private Path parkVia(Pose from, Pose sideLane) {
         return path(
                 line(from, sideLane).linear(from.heading(), sideLane.heading()),
@@ -244,7 +297,9 @@ public abstract class BiobuzzAuto extends OpMode {
             intake.stop();
             launcher.stop();
             Pose here = follower.pose();
-            follower.follow(line(here, park).linear(here.heading(), park.heading()));
+            follower.follow(XY_ONLY
+                    ? line(here, park).constant(here.heading())   // late-match fallback: no turn
+                    : line(here, park).linear(here.heading(), park.heading()));
             next(State.TO_PARK);
         }
 
@@ -424,6 +479,7 @@ public abstract class BiobuzzAuto extends OpMode {
 
         // Set the flywheel speed for how far away the CELL really is (it spins up while we turn).
         launcher.setTargetRpm(ShotTable.rpmFor(t[1]));
+        if (XY_ONLY) return true;  // no turning: just use the tag for flywheel speed, then shoot
 
         double error = t[0] - CAMERA_TX_OFFSET_DEG;
         if (Math.abs(error) < ALIGN_TOLERANCE_DEG) {
@@ -439,7 +495,7 @@ public abstract class BiobuzzAuto extends OpMode {
 
     /** Builds a Pose from a red {x, y, headingDeg}, rotated 180 degrees about the center for blue. */
     private Pose pose(double[] red) {
-        double h = Math.toRadians(red[2]);
+        double h = Math.toRadians(XY_ONLY ? START[2] : red[2]);
         if (isRed()) return new Pose(red[0], red[1], h);
         return new Pose(144 - red[0], 144 - red[1], h + Math.PI);
     }

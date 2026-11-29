@@ -133,9 +133,8 @@ public abstract class BiobuzzAuto extends OpMode {
     public void init_loop() {
         if (gamepad1.dpad_up && !lastUp) startDelay = Math.min(MAX_START_DELAY, startDelay + 0.5);
         if (gamepad1.dpad_down && !lastDown) startDelay = Math.max(0, startDelay - 0.5);
-        Route[] all = Route.values();
-        if (gamepad1.dpad_right && !lastRight) route = all[(route.ordinal() + 1) % all.length];
-        if (gamepad1.dpad_left && !lastLeft) route = all[(route.ordinal() + all.length - 1) % all.length];
+        if (gamepad1.dpad_right && !lastRight) route = stepRoute(+1);
+        if (gamepad1.dpad_left && !lastLeft) route = stepRoute(-1);
         // Edge detection: one press = one step, no matter how long the button is held.
         lastUp = gamepad1.dpad_up;
         lastDown = gamepad1.dpad_down;
@@ -143,7 +142,7 @@ public abstract class BiobuzzAuto extends OpMode {
         lastRight = gamepad1.dpad_right;
 
         telemetry.addData("Alliance", isRed() ? "RED" : "BLUE");
-        telemetry.addData("Route (dpad L/R)", route);
+        telemetry.addData("Route (dpad L/R)", "%s%s", route, XY_ONLY ? "  (no-turn mode: only routes that work without turning)" : "");
         telemetry.addData("Start delay (dpad U/D)", "%.1f s", startDelay);
         telemetry.addData("Limelight", aligner.available() ? "found" : "NOT configured - no aligning");
         telemetry.addData("Intake count", intake.countSource());
@@ -238,7 +237,29 @@ public abstract class BiobuzzAuto extends OpMode {
         return path(legs);
     }
 
+    /**
+     * Without turning, the robot always faces the far wall (blue: the audience). That rules out
+     * any route that intakes at the side-wall FLOWER (the intake would face the wrong way) or
+     * shoots from the far side (the launcher would point away from the HIVE).
+     */
+    private static boolean worksWithoutTurning(Route r) {
+        return r == Route.PRELOAD_PARK || r == Route.PARK_ONLY;
+    }
+
+    /** Next/previous route in the picker, skipping routes that can't run in the current mode. */
+    private Route stepRoute(int dir) {
+        Route[] all = Route.values();
+        int i = route.ordinal();
+        for (int n = 0; n < all.length; n++) {
+            i = (i + dir + all.length) % all.length;
+            if (!XY_ONLY || worksWithoutTurning(all[i])) return all[i];
+        }
+        return route;
+    }
+
     private void buildXyPaths() {
+        // Safety net: never run a turning-only route in no-turn mode.
+        if (!worksWithoutTurning(route)) route = Route.PRELOAD_PARK;
         start = pose(START);
         shootNear = pose(SHOOT_NEAR);
         flower = pose(FLOWER);

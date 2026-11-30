@@ -7,7 +7,7 @@ import com.qualcomm.robotcore.hardware.Servo;
 /**
  * Turret that swings the launcher left/right, so we can aim without turning the robot.
  *
- * Wiring: regular (position) servo on Control Hub servo port 0, configured as "turret".
+ * Wiring: Axon MAX MK2 (position mode) on Control Hub servo port 0, configured as "turret".
  * A position servo goes to a number from 0.0 to 1.0; 0.5 is the middle of its travel.
  *
  * Aiming uses the Limelight's tx (how far left/right of center the HIVE tag is, in degrees):
@@ -32,7 +32,9 @@ public class Turret {
     public static double CENTER = 0.5;           // TODO: launcher pointing straight ahead
     public static double MIN_POS = 0.2;          // TODO: safe limit one way
     public static double MAX_POS = 0.8;          // TODO: safe limit the other way
-    public static double POS_PER_DEGREE = 1.0 / 300.0;  // TODO: 300-degree servo, no gearing
+    // Axon MAX MK2: its range is set with the Axon programmer. 180 degrees is the usual setting;
+    // if yours is programmed differently (up to 355), use 1.0 / that. Divide by any gear ratio.
+    public static double POS_PER_DEGREE = 1.0 / 180.0;  // TODO: confirm the range programmed into the servo
     public static double DIRECTION = 1.0;        // -1 if it turns away from the tag
     public static double AIM_GAIN = 0.6;         // camera-on-turret: fraction of tx corrected per loop
     public static double AIM_TOLERANCE_DEG = 1.5;

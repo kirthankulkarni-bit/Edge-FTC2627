@@ -36,7 +36,7 @@ public class Turret {
     public static double DIRECTION = 1.0;        // -1 if it turns away from the tag
     public static double AIM_GAIN = 0.6;         // camera-on-turret: fraction of tx corrected per loop
     public static double AIM_TOLERANCE_DEG = 1.5;
-    public static boolean CAMERA_ON_TURRET = true;  // TODO: false if the Limelight is on the robot body
+    public static boolean CAMERA_ON_TURRET = false; // our Limelight is fixed on the robot body
     public static double NUDGE = 0.01;           // manual step per loop while a button is held
     // ==================================================
 

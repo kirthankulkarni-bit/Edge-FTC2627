@@ -95,6 +95,7 @@ public abstract class BiobuzzAuto extends OpMode {
     private Intake intake;
     private Launcher launcher;
     private TagAligner aligner;
+    private Turret turret;
 
     // X/Y ONLY default: preloads + park is the route that fully works without turning.
     private Route route = XY_ONLY ? Route.PRELOAD_PARK : Route.FULL;
@@ -124,6 +125,8 @@ public abstract class BiobuzzAuto extends OpMode {
         intake = new Intake(hardwareMap);
         launcher = new Launcher(hardwareMap);
         aligner = new TagAligner(hardwareMap);
+        turret = new Turret(hardwareMap);
+        turret.center();  // start pointing straight ahead (inside the 18 in start size)
         intake.setCount(4);  // G304: exactly 4 preloads
         lastAllianceRed = isRed();
     }
@@ -500,7 +503,14 @@ public abstract class BiobuzzAuto extends OpMode {
 
         // Set the flywheel speed for how far away the CELL really is (it spins up while we turn).
         launcher.setTargetRpm(ShotTable.rpmFor(t[1]));
-        if (XY_ONLY) return true;  // no turning: just use the tag for flywheel speed, then shoot
+        // Turret on the robot: aim the turret at the tag instead of turning the robot.
+        // Works in both modes, and is the only aiming in X/Y-only mode.
+        if (turret.available()) {
+            if (turret.aim(t[0] - CAMERA_TX_OFFSET_DEG)) return ++stableLoops >= ALIGN_STABLE_LOOPS;
+            stableLoops = 0;
+            return false;
+        }
+        if (XY_ONLY) return true;  // no turret and no turning: just use the tag for flywheel speed, then shoot
 
         double error = t[0] - CAMERA_TX_OFFSET_DEG;
         if (Math.abs(error) < ALIGN_TOLERANCE_DEG) {

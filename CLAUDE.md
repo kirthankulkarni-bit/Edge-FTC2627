@@ -39,7 +39,8 @@ missing from the robot configuration, so everything runs before the robot is bui
 | `TagAligner` | Limelight (`limelight`) AprilTag tx/ty for our CELLs |
 | `ShotTable` | Flywheel RPM from Limelight ty (distance). Placeholder rows |
 | `RobotUtil` | Bulk reads, battery voltage, auto-to-TeleOp pose handoff |
-| `HardwareCheck` | Pit test: lists missing devices, spins motors one at a time, shows sensors |
+| `HardwareCheck` | Pit test: lists missing devices, spins motors one at a time, moves the turret, shows sensors |
+| `Turret` | Position servo `turret` (Control Hub servo port 0): aims the launcher at the HIVE tag; limits and center to tune |
 | `LauncherTuner` | Tunes flywheel PIDF and measures shot recovery |
 | `LimelightTest` | Shows what the Limelight sees |
 | `pedro/Constants`, `pedro/Tuning` | Pedro config (TODOs) and tuner registration (web page http://192.168.43.1:10158) |
@@ -66,6 +67,10 @@ missing from the robot configuration, so everything runs before the robot is bui
 | Control Hub | Motor 3 | `backRight` | Back right drive (FORWARD) |
 | Expansion Hub | Motor 0 | `intake` | Intake roller |
 | Control Hub | I2C bus 1 | `pinpoint` | goBILDA Pinpoint Odometry Computer |
+| Control Hub | Servo 0 | `turret` | Turret, regular position servo |
+| (your port) | Motor | `launcher` | Flywheel, encoder plugged in |
+| (your port) | Motor | `feeder` | Feeder motor |
+| Blue USB 3.0 | - | `limelight` | Limelight 3A |
 
 All code must use these exact names. Drive directions are the usual goBILDA setup and still need confirming on the robot (wheels off the ground; if forward spins the robot, swap left/right directions).
 

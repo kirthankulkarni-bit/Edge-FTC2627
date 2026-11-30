@@ -21,6 +21,7 @@ import java.util.List;
  *
  *   - Lists every device our code expects and whether the robot configuration has it
  *   - Dpad up / down = pick a motor, hold A = spin it slowly forward, hold B = backward
+ *   - Turret (servo port 0): X = straight ahead, hold left/right bumper = swing it slowly
  *     (each drive wheel should roll the robot FORWARD with A; if not, fix its direction)
  *   - Shows encoder counts, Pinpoint position, beam-break state, Limelight tags, battery
  *
@@ -57,6 +58,7 @@ public class HardwareCheck extends LinearOpMode {
         DigitalChannel beam = hardwareMap.tryGet(DigitalChannel.class, "intakeBeam");
         if (beam != null) beam.setMode(DigitalChannel.Mode.INPUT);
         GoBildaPinpointDriver pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
+        Turret turret = new Turret(hardwareMap);
         Limelight3A limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
         if (limelight != null) {
             limelight.pipelineSwitch(TagAligner.PIPELINE);
@@ -68,6 +70,7 @@ public class HardwareCheck extends LinearOpMode {
         telemetry.addData("intakeBeam", beam != null ? "found" : "MISSING");
         telemetry.addData("pinpoint", pinpoint != null ? "found" : "MISSING");
         telemetry.addData("limelight", limelight != null ? "found" : "MISSING");
+        telemetry.addData("turret (servo)", turret.available() ? "found" : "MISSING");
         telemetry.addData("Battery", "%.2f V", RobotUtil.batteryVoltage(hardwareMap));
         telemetry.addLine("Drive motors are required. The rest are optional until built.");
         telemetry.update();
@@ -103,6 +106,15 @@ public class HardwareCheck extends LinearOpMode {
             }
 
             if (beam != null) telemetry.addData("intakeBeam", beam.getState() ? "clear" : "BROKEN (piece)");
+
+            // Turret: find CENTER and the safe MIN/MAX limits here, then put them in Turret.java.
+            if (turret.available()) {
+                if (gamepad1.x) turret.center();
+                if (gamepad1.right_bumper) turret.setPosition(turret.position() + 0.005);
+                if (gamepad1.left_bumper) turret.setPosition(turret.position() - 0.005);
+                telemetry.addData("turret", "servo %.3f  (X = center, bumpers = swing; limits %.2f-%.2f)",
+                        turret.position(), Turret.MIN_POS, Turret.MAX_POS);
+            }
 
             if (pinpoint != null) {
                 pinpoint.update();

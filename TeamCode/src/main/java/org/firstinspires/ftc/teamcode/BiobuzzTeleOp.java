@@ -23,6 +23,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
  *                           point the robot AWAY from you, then press
  *   Back / Share          = field-centric ON/OFF (needs the Pinpoint)
  *   Left bumper (hold)    = auto-aim at our HIVE's AprilTags + set launcher speed for the distance
+ *                           (turns the TURRET if there is one, otherwise turns the robot)
  *
  * OPERATOR (gamepad 2)
  *   A / Cross             = intake on / off (stops by itself at 4 POLLEN if a beam-break is fitted)
@@ -30,6 +31,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
  *   Y / Triangle          = spin up launcher       X / Square = stop launcher
  *   Right bumper          = launch everything we hold (waits until the flywheel is at speed)
  *   Dpad up / down        = fix the POLLEN count
+ *   Dpad left / right     = nudge the turret       Back / Share = turret straight ahead
  *
  * RUMBLE ALERTS (both gamepads)
  *   2 blips  = intake full (4 POLLEN)
@@ -88,6 +90,8 @@ public class BiobuzzTeleOp extends LinearOpMode {
         Intake intake = new Intake(hardwareMap);
         Launcher launcher = new Launcher(hardwareMap);
         TagAligner aligner = new TagAligner(hardwareMap);
+        Turret turret = new Turret(hardwareMap);  // servo port 0 "turret"
+        turret.center();
         // The Pinpoint keeps its heading from AUTO (we don't reset it here), so field-centric
         // works right away if the driver zeroes it once.
         GoBildaPinpointDriver pinpoint = hardwareMap.tryGet(GoBildaPinpointDriver.class, "pinpoint");
@@ -155,7 +159,9 @@ public class BiobuzzTeleOp extends LinearOpMode {
             if (gamepad1.left_bumper) {
                 double[] t = red ? aligner.target(30, 37) : aligner.target(38, 45);
                 if (t != null) {
-                    turn = clamp(AIM_KP * (t[0] - CAMERA_TX_OFFSET_DEG), AIM_MAX_TURN);
+                    // With a turret, the turret aims and the driver keeps full control of turning.
+                    if (turret.available()) turret.aim(t[0] - CAMERA_TX_OFFSET_DEG);
+                    else turn = clamp(AIM_KP * (t[0] - CAMERA_TX_OFFSET_DEG), AIM_MAX_TURN);
                     if (!firing) launcher.setTargetRpm(ShotTable.rpmFor(t[1]));  // don't change speed mid-volley
                     aim = String.format("tx %.1f  ty %.1f", t[0], t[1]);
                 } else {
@@ -193,11 +199,18 @@ public class BiobuzzTeleOp extends LinearOpMode {
 
             if (gamepad2.y) launcher.spinUp();
             if (gamepad2.x) launcher.stop();
-            if (gamepad2.right_bumper && !firing && intake.count() > 0) {
+            // Without a beam-break the count isn't known, so fire a full load of 4.
+            int toFire = intake.hasSensor() ? intake.count() : Intake.MAX_PIECES;
+            if (gamepad2.right_bumper && !firing && toFire > 0) {
                 intake.stop();
-                launcher.fire(intake.count());
+                launcher.fire(toFire);
                 firing = true;
             }
+
+            // Turret (operator): dpad left/right nudges it, Back/Share points it straight ahead.
+            if (gamepad2.dpad_right) turret.nudge(Turret.NUDGE);
+            if (gamepad2.dpad_left) turret.nudge(-Turret.NUDGE);
+            if (gamepad2.back) turret.center();
             // While firing, every piece that leaves the launcher is no longer held.
             if (firing) {
                 intake.setCount(launcher.shotsLeft());
@@ -244,6 +257,9 @@ public class BiobuzzTeleOp extends LinearOpMode {
             telemetry.addData("POLLEN held", "%d / %d%s", intake.count(), Intake.MAX_PIECES, intake.isFull() ? "  FULL" : "");
             telemetry.addData("Launcher", "%.0f / %.0f RPM %s", launcher.rpm(), launcher.targetRpm(), launcher.isReady() ? "READY" : "");
             telemetry.addData("Auto-aim", aim);
+            if (turret.available()) {
+                telemetry.addData("Turret", "%.0f deg (servo %.2f)", turret.angleDeg(), turret.position());
+            }
             telemetry.addData("Drive", "%s%s", fieldCentric ? "FIELD-centric" : "robot-centric",
                     slow ? ", SLOW" : "");
             telemetry.addData("Battery / loop", "%.2f V / %.0f ms", volts, loopMs);

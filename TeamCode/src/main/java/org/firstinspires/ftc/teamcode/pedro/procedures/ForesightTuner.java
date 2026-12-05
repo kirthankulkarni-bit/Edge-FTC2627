@@ -199,13 +199,13 @@ class ForwardVelocity extends TuningOpMode<Double> {
         localizer.setPose(Pose.zero());
         localizer.update();
 
-        while (!end) {
+        while (!end && !isStopRequested()) {
             localizer.update();
             if (Math.abs(localizer.pose().x()) > distance) {
                 end = true;
                 drivetrain.stop();
             } else {
-                drivetrain.drive(power, true);
+                drivetrain.drive(TunerSafety.hold(power, localizer), true);
                 double currentVelocity = Math.abs(localizer.twist().toVector2D().x());
                 velocities.addLast(currentVelocity);
                 velocities.removeFirst();
@@ -257,13 +257,13 @@ class StrafeVelocity extends TuningOpMode<Double> {
         localizer.setPose(Pose.zero());
         localizer.update();
 
-        while (!end) {
+        while (!end && !isStopRequested()) {
             localizer.update();
             if (Math.abs(localizer.pose().y()) > distance) {
                 end = true;
                 drivetrain.stop();
             } else {
-                drivetrain.drive(power, false);
+                drivetrain.drive(TunerSafety.hold(power, localizer), false);
                 double currentVelocity = Math.abs(localizer.twist().toVector2D().y());
                 velocities.addLast(currentVelocity);
                 velocities.removeFirst();
@@ -318,9 +318,9 @@ class ForwardDeceleration extends TuningOpMode<Double> {
         localizer.setPose(Pose.zero());
         localizer.update();
 
-        drivetrain.drive(power, false);
+        drivetrain.drive(TunerSafety.hold(power, localizer), false);
 
-        while (!stopping) {
+        while (!stopping && !isStopRequested()) {
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().x();
             if (Math.abs(currentVelocity) > velocity) {
@@ -330,13 +330,13 @@ class ForwardDeceleration extends TuningOpMode<Double> {
                 stopping = true;
                 drivetrain.stop(false);
             } else {
-                drivetrain.drive(power, false);
+                drivetrain.drive(TunerSafety.hold(power, localizer), false);
             }
         }
 
         boolean end = false;
 
-        while (!end) {
+        while (!end && !isStopRequested()) {
             localizer.update();
             drivetrain.stop(false);
             double currentVelocity = localizer.twist().toVector2D().x();
@@ -412,9 +412,9 @@ class StrafeDeceleration extends TuningOpMode<Double> {
         localizer.setPose(Pose.zero());
         localizer.update();
 
-        drivetrain.drive(power, false);
+        drivetrain.drive(TunerSafety.hold(power, localizer), false);
 
-        while (!stopping) {
+        while (!stopping && !isStopRequested()) {
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().y();
             if (Math.abs(currentVelocity) > velocity) {
@@ -424,13 +424,13 @@ class StrafeDeceleration extends TuningOpMode<Double> {
                 stopping = true;
                 drivetrain.stop(false);
             } else {
-                drivetrain.drive(power, false);
+                drivetrain.drive(TunerSafety.hold(power, localizer), false);
             }
         }
 
         boolean end = false;
 
-        while (!end) {
+        while (!end && !isStopRequested()) {
             drivetrain.stop(false);
             localizer.update();
             double currentVelocity = localizer.twist().toVector2D().y();
@@ -1337,3 +1337,19 @@ class StrafeTranslational extends TuningOpMode<List<Double>> {
     }
 }
 
+
+/**
+ * EDGE fix: the speed/deceleration tests drive at full power with no heading control, so a robot
+ * that starts rotating never reaches the stop distance and spins forever. hold() adds a small
+ * turn correction toward heading 0 (same sign as the braking tuners' getHeadingPower).
+ */
+final class TunerSafety {
+    static final double HEADING_KP = 1.5;   // turn power per radian of heading error
+    static final double MAX_TURN = 0.4;
+
+    static DrivePowers hold(DrivePowers p, Localizer localizer) {
+        double err = Angle.normalizeSigned(-localizer.pose().heading());
+        double turn = Utils.clamp(HEADING_KP * err, -MAX_TURN, MAX_TURN);
+        return new DrivePowers(p.forward(), p.strafe(), turn);
+    }
+}

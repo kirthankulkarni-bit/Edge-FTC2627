@@ -113,6 +113,7 @@ public abstract class BiobuzzAuto extends OpMode {
     private int stableLoops;
     private final ElapsedTime stepTimer = new ElapsedTime();
     private final ElapsedTime autoTimer = new ElapsedTime();
+    private final ElapsedTime logTimer = new ElapsedTime();
 
     // ---------------------------------------------------------------- INIT
 
@@ -435,6 +436,12 @@ public abstract class BiobuzzAuto extends OpMode {
         }
 
         Pose p = follower.pose();
+        // Log where the robot THINKS it is (read later with adb logcat -s EDGE) to debug drift.
+        if (logTimer.seconds() > 0.2) {
+            com.qualcomm.robotcore.util.RobotLog.dd("EDGE", "t=%.1f state=%s x=%.1f y=%.1f h=%.1f",
+                    autoTimer.seconds(), state, p.x(), p.y(), Math.toDegrees(p.heading()));
+            logTimer.reset();
+        }
         telemetry.addData("Alliance / route", "%s / %s", isRed() ? "RED" : "BLUE", route);
         telemetry.addData("State", state);
         telemetry.addData("Auto time", "%.1f s", autoTimer.seconds());

@@ -65,7 +65,7 @@ public abstract class BiobuzzAuto extends OpMode {
     // X/Y ONLY: the robot never turns. Every move is straight forward/back or a straight strafe,
     // and the heading stays at START's heading the whole auto. The Limelight only sets flywheel
     // speed; it does not rotate the robot. Set false to go back to the turning paths.
-    static final boolean XY_ONLY = true;
+    static final boolean XY_ONLY = false;  // tuned 2026-12-05: turning routes (FULL) back on
     // ==================================================
 
     /** Alliance-partner deconfliction: pick in INIT with dpad left/right. */

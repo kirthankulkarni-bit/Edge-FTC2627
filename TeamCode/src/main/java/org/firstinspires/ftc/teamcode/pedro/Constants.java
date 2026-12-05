@@ -1,5 +1,7 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
+import com.pedropathing.drivetrain.DrivePowers;
+
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
 import com.pedropathing.controllers.Controller;
@@ -64,6 +66,10 @@ public class Constants {
         c.offsetUnits.set(DistanceUnit.INCH);  // tuner output is in inches
     });
 
+    // Full-power speeds (in/s). TODO: ForesightTuner measures the real ones.
+    public static double MAX_FORWARD_VEL = 61.0;
+    public static double MAX_STRAFE_VEL = 49.0;
+
     // ================= PATH FOLLOWING (Foresight) =================
     // ForesightTuner prints this whole block. These placeholders are deliberately gentle
     // (low gains, low speeds) so an untuned robot moves slowly instead of wildly.
@@ -82,19 +88,35 @@ public class Constants {
         //   ~412 RPM Yellow Jackets / 60 = 6.9 rev/s; with 96 mm (3.78 in) mecanum wheels
         //   6.9 rev/s * (3.78 in * pi) = ~81 in/s free speed (goBILDA 96 mm mecanum).
         //   Real robots reach ~75% of free speed forward, and mecanum strafes ~80% of that.
-        c.maxAchievableForwardVelocity.set(61.0);  // TODO: ForesightTuner, inches per second
-        c.maxAchievableStrafeVelocity.set(49.0);   // TODO: ForesightTuner, inches per second
+        c.maxAchievableForwardVelocity.set(MAX_FORWARD_VEL);  // TODO: ForesightTuner, inches per second
+        c.maxAchievableStrafeVelocity.set(MAX_STRAFE_VEL);   // TODO: ForesightTuner, inches per second
         // How fast the robot slows down on its own when power is cut (in/s per second).
         // Guessed low on purpose, so Pedro starts braking early rather than late.
         c.naturalForwardDeceleration.set(40.0);    // TODO: ForesightTuner
         c.naturalStrafeDeceleration.set(40.0);     // TODO: ForesightTuner
     });
 
+    // ================= AUTO SPEED LIMIT =================
+    // Our drive motors are fast, so autos run at a fraction of full power for accuracy.
+    // 0.5 = half speed. Raise toward 1.0 once the auto is reliable. Only affects autos
+    // (anything built with create()); TeleOp and the tuners still get full power.
+    public static double AUTO_SPEED = 0.5;
+
     /** Builds a ready-to-use Follower. Call once in init(). */
     public static Follower create(HardwareMap h) {
+        // Tell Foresight the robot is only this fast, so it starts braking at the right time.
+        foresightConfig.maxAchievableForwardVelocity.set(MAX_FORWARD_VEL * AUTO_SPEED);
+        foresightConfig.maxAchievableStrafeVelocity.set(MAX_STRAFE_VEL * AUTO_SPEED);
         return new Follower(
                 new PinpointLocalizer(h, localizerConfig),
-                new Mecanum(h, drivetrainConfig),
+                new Mecanum(h, drivetrainConfig) {
+                    @Override
+                    public void applyDrive(DrivePowers p) {
+                        // Scale every drive command (forward, strafe, turn) down to AUTO_SPEED.
+                        super.applyDrive(new DrivePowers(
+                                p.forward() * AUTO_SPEED, p.strafe() * AUTO_SPEED, p.turn() * AUTO_SPEED));
+                    }
+                },
                 new Foresight(foresightConfig));
     }
 }

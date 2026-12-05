@@ -67,33 +67,35 @@ public class Constants {
     });
 
     // Full-power speeds (in/s). TODO: ForesightTuner measures the real ones.
-    public static double MAX_FORWARD_VEL = 61.0;
-    public static double MAX_STRAFE_VEL = 49.0;
+    public static double MAX_FORWARD_VEL = 68.72409350745536;  // Foresight Tuner
+    public static double MAX_STRAFE_VEL = 58.42233411543759;   // Foresight Tuner
 
     // ================= PATH FOLLOWING (Foresight) =================
     // ForesightTuner prints this whole block. These placeholders are deliberately gentle
     // (low gains, low speeds) so an untuned robot moves slowly instead of wildly.
+    // Foresight Tuner results, 2026-12-05.
     public static ForesightConfig foresightConfig = new ForesightConfig(c -> {
-        c.forwardTranslational.set(Controller.proportional(0.05));  // TODO: ForesightTuner
-        c.strafeTranslational.set(Controller.proportional(0.05));   // TODO: ForesightTuner
-        c.headingFeedback.set(Controller.proportional(0.5));        // TODO: ForesightTuner
-        c.coast.set(Controller.proportionalFeedforward(0.0));       // TODO: ForesightTuner
-        c.brake.set(Controller.proportionalFeedforward(0.0));       // TODO: ForesightTuner
+        Controller primaryTranslationalForward = Controller.proportional(1.8943474313671818);
+        Controller secondaryTranslationalForward = Controller.proportional(0.6999107579945645);
+        Controller primaryTranslationalLateral = Controller.proportional(2.0245679907199094);
+        Controller secondaryTranslationalLateral = Controller.proportional(0.7480237751179674);
 
-        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.0, 0.0));     // TODO: ForesightTuner
-        c.linearBrakeCoefficients.set(Matrix.diag(0.0, 0.0));             // TODO: ForesightTuner
-        c.quadraticBrakeCoefficients.set(Matrix.diag(0.0, 0.0));          // TODO: ForesightTuner
+        c.forwardTranslational.set(Controller.piecewise(secondaryTranslationalForward).put(2.5, primaryTranslationalForward));
+        c.strafeTranslational.set(Controller.piecewise(secondaryTranslationalLateral).put(2.5, primaryTranslationalLateral));
 
-        // ESTIMATES from the spec sheet, until the tuner measures the real robot:
-        //   ~412 RPM Yellow Jackets / 60 = 6.9 rev/s; with 96 mm (3.78 in) mecanum wheels
-        //   6.9 rev/s * (3.78 in * pi) = ~81 in/s free speed (goBILDA 96 mm mecanum).
-        //   Real robots reach ~75% of free speed forward, and mecanum strafes ~80% of that.
-        c.maxAchievableForwardVelocity.set(MAX_FORWARD_VEL);  // TODO: ForesightTuner, inches per second
-        c.maxAchievableStrafeVelocity.set(MAX_STRAFE_VEL);   // TODO: ForesightTuner, inches per second
-        // How fast the robot slows down on its own when power is cut (in/s per second).
-        // Guessed low on purpose, so Pedro starts braking early rather than late.
-        c.naturalForwardDeceleration.set(40.0);    // TODO: ForesightTuner
-        c.naturalStrafeDeceleration.set(40.0);     // TODO: ForesightTuner
+        c.coast.set(Controller.proportionalFeedforward(0.016511551587182694));
+        c.brake.set(Controller.proportionalFeedforward(0.014034818849105289));
+
+        c.headingFeedback.set(Controller.proportional(196.73900279283868));
+        c.headingBrakeCoefficients.set(Vector2D.cartesian(0.058867526552691146, 0.005557085329887603));
+
+        c.linearBrakeCoefficients.set(Matrix.diag(0.12527352422672833, 0.0901043465237921));
+        c.quadraticBrakeCoefficients.set(Matrix.diag(-1.4350467783391237E-4, 6.408531087127841E-4));
+
+        c.maxAchievableForwardVelocity.set(MAX_FORWARD_VEL);
+        c.maxAchievableStrafeVelocity.set(MAX_STRAFE_VEL);
+        c.naturalForwardDeceleration.set(40.94340455016126);
+        c.naturalStrafeDeceleration.set(82.86773385924603);
     });
 
     // ================= AUTO SPEED LIMIT =================

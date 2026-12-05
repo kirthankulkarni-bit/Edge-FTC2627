@@ -101,9 +101,9 @@ public class Constants {
     });
 
     // ================= AUTO SPEED LIMIT =================
-    // Our drive motors are fast, so autos run at a fraction of full power for accuracy.
+    // Our drive motors are fast, so autos cap path speed at this fraction of top speed for accuracy.
     // 0.5 = half speed. Raise toward 1.0 once the auto is reliable. Only affects autos
-    // (anything built with create()); TeleOp and the tuners still get full power.
+    // (anything built with create()); TeleOp and the tuners are not limited.
     public static double AUTO_SPEED = 0.5;
 
     // Battery compensation: tuning was done at ~12.7 V. As the battery drains, the same power
@@ -113,9 +113,10 @@ public class Constants {
 
     /** Builds a ready-to-use Follower. Call once in init(). */
     public static Follower create(HardwareMap h) {
-        // Tell Foresight the robot is only this fast, so it starts braking at the right time.
-        foresightConfig.maxAchievableForwardVelocity.set(MAX_FORWARD_VEL * AUTO_SPEED);
-        foresightConfig.maxAchievableStrafeVelocity.set(MAX_STRAFE_VEL * AUTO_SPEED);
+        // Speed limit the RIGHT way: cap the path's target velocity. Pedro still has full motor
+        // power for braking and staying on the path (scaling raw power halved those too, and the
+        // robot overshot into the wall).
+        foresightConfig.maxVelocityConstraint.set(MAX_FORWARD_VEL * AUTO_SPEED);
         final VoltageSensor battery = h.voltageSensor.iterator().next();
         return new Follower(
                 new PinpointLocalizer(h, localizerConfig),
@@ -131,8 +132,8 @@ public class Constants {
                             if (v > 6) comp = Math.max(0.85, Math.min(1.3, NOMINAL_VOLTAGE / v));
                             voltageTimer.reset();
                         }
-                        // Scale every drive command down to AUTO_SPEED, then make up for a low battery.
-                        double k = AUTO_SPEED * comp;
+                        // Only battery compensation here; the speed limit is maxVelocityConstraint above.
+                        double k = comp;
                         super.applyDrive(new DrivePowers(p.forward() * k, p.strafe() * k, p.turn() * k));
                     }
                 },

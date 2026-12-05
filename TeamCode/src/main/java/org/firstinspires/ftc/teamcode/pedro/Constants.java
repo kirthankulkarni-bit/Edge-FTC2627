@@ -1,6 +1,8 @@
 package org.firstinspires.ftc.teamcode.pedro;
 
 import com.pedropathing.drivetrain.DrivePowers;
+import com.qualcomm.robotcore.util.ElapsedTime;
+import com.qualcomm.robotcore.hardware.VoltageSensor;
 
 import com.pedropathing.algorithm.Foresight;
 import com.pedropathing.algorithm.ForesightConfig;
@@ -104,19 +106,34 @@ public class Constants {
     // (anything built with create()); TeleOp and the tuners still get full power.
     public static double AUTO_SPEED = 0.5;
 
+    // Battery compensation: tuning was done at ~12.7 V. As the battery drains, the same power
+    // gives less push, so scale power up by NOMINAL_VOLTAGE / current voltage. Keeps autos
+    // consistent from a fresh battery to a tired one.
+    public static double NOMINAL_VOLTAGE = 12.7;
+
     /** Builds a ready-to-use Follower. Call once in init(). */
     public static Follower create(HardwareMap h) {
         // Tell Foresight the robot is only this fast, so it starts braking at the right time.
         foresightConfig.maxAchievableForwardVelocity.set(MAX_FORWARD_VEL * AUTO_SPEED);
         foresightConfig.maxAchievableStrafeVelocity.set(MAX_STRAFE_VEL * AUTO_SPEED);
+        final VoltageSensor battery = h.voltageSensor.iterator().next();
         return new Follower(
                 new PinpointLocalizer(h, localizerConfig),
                 new Mecanum(h, drivetrainConfig) {
+                    private final ElapsedTime voltageTimer = new ElapsedTime();
+                    private double comp = 1.0;
+
                     @Override
                     public void applyDrive(DrivePowers p) {
-                        // Scale every drive command (forward, strafe, turn) down to AUTO_SPEED.
-                        super.applyDrive(new DrivePowers(
-                                p.forward() * AUTO_SPEED, p.strafe() * AUTO_SPEED, p.turn() * AUTO_SPEED));
+                        // Read the battery twice a second (reading every loop slows the loop down).
+                        if (voltageTimer.seconds() > 0.5 || comp == 1.0) {
+                            double v = battery.getVoltage();
+                            if (v > 6) comp = Math.max(0.85, Math.min(1.3, NOMINAL_VOLTAGE / v));
+                            voltageTimer.reset();
+                        }
+                        // Scale every drive command down to AUTO_SPEED, then make up for a low battery.
+                        double k = AUTO_SPEED * comp;
+                        super.applyDrive(new DrivePowers(p.forward() * k, p.strafe() * k, p.turn() * k));
                     }
                 },
                 new Foresight(foresightConfig));

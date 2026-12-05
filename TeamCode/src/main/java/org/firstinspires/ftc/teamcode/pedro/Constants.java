@@ -56,12 +56,12 @@ public class Constants {
     public static PinpointConfig localizerConfig = new PinpointConfig(c -> {
         c.name.set("pinpoint");
         c.podType.set(GoBildaPinpointDriver.GoBildaOdometryPods.goBILDA_4_BAR_POD);
-        c.xPodOffset.set(80.0);  // X pod: 8 cm LEFT of center (facing the intake)
-        c.yPodOffset.set(190.0); // Y pod: 19 cm FORWARD of center (toward the intake)
-        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);  // confirm: push forward -> x goes up
-        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);  // confirm: push left -> y goes up
+        c.xPodOffset.set(3.4515287744717336);  // Pinpoint Tuner 2026-12-05 (inches)
+        c.yPodOffset.set(7.479867409533403);   // Pinpoint Tuner 2026-12-05 (inches)
+        c.xPodDirection.set(GoBildaPinpointDriver.EncoderDirection.FORWARD);   // Pinpoint Tuner
+        c.yPodDirection.set(GoBildaPinpointDriver.EncoderDirection.REVERSED);  // Pinpoint Tuner: Y pod counts backwards
         c.globalDistanceUnit.set(DistanceUnit.INCH);  // Pedro poses stay in inches
-        c.offsetUnits.set(DistanceUnit.MM);
+        c.offsetUnits.set(DistanceUnit.INCH);  // tuner output is in inches
     });
 
     // ================= PATH FOLLOWING (Foresight) =================

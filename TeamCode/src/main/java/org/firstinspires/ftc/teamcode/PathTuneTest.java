@@ -27,7 +27,7 @@ public class PathTuneTest extends OpMode {
     static final double LAT_PRIMARY = 2.0245679907199094, LAT_SECONDARY = 0.7480237751179674;
 
     private final String[] names = {"Heading kP", "Translational x", "Speed", "Distance (in)"};
-    private final double[] vals = {196.73900279283868, 1.0, 0.5, 36};
+    private final double[] vals = {1.2, 1.0, 0.5, 36};
     private int sel = 0;
     private boolean lastUp, lastDown, lastLeft, lastRight;
 

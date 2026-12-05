@@ -86,7 +86,7 @@ public class Constants {
         c.coast.set(Controller.proportionalFeedforward(0.016511551587182694));
         c.brake.set(Controller.proportionalFeedforward(0.014034818849105289));
 
-        c.headingFeedback.set(Controller.proportional(196.73900279283868));
+        c.headingFeedback.set(Controller.proportional(1.2));  // tuner said 196.7 (jerked); 1.2 picked with Path Tune Test
         c.headingBrakeCoefficients.set(Vector2D.cartesian(0.058867526552691146, 0.005557085329887603));
 
         c.linearBrakeCoefficients.set(Matrix.diag(0.12527352422672833, 0.0901043465237921));

@@ -37,6 +37,9 @@ public abstract class BiobuzzAuto extends OpMode {
     static final double[] START      = {57, 9, 90};    // touching audience wall, facing the HIVE; left edge on the 48 in tile seam
     static final double[] SHOOT_NEAR = {57, 22, 90};   // straight ahead of START, ~28 in from the HIVE base
     static final double[] FLOWER     = {16, 47, 180};  // facing the Red Alliance FLOWER (wall, y 43.7-50.4)
+    // Drive INTO the flower to collect, pause there, then reverse back out to FLOWER.
+    // 13 in puts the robot's front (9 in ahead of center) at x 4, right at the flower's tip (x 3.8).
+    static final double[] FLOWER_IN  = {13, 47, 180};  // TODO: adjust so the intake just reaches the POLLEN
     // Far-side trip, split in two (see buildPaths() for why):
     static final double[] CORRIDOR   = {24, 100, 270}; // end of the straight run up the side corridor
     static final double[] FAR_CTRL   = {28, 124};      // control point of the short final arc
@@ -183,7 +186,14 @@ public abstract class BiobuzzAuto extends OpMode {
         toShoot1 = line(start, shootNear).constant(shootNear.heading());
 
         // Straight line, turning while it drives: the turn is spread over ~47 in of travel.
-        toFlower = line(shootNear, flower).linear(shootNear.heading(), flower.heading());
+        // Then a short straight push into the flower (heading held, so the intake meets it square on).
+        // The INTAKE pause happens at FLOWER_IN.
+        Pose flowerIn = pose(FLOWER_IN);
+        toFlower = path(
+                line(shootNear, flower).linear(shootNear.heading(), flower.heading()),
+                line(flower, flowerIn).constant(flower.heading()));
+        // After collecting: reverse straight back out to FLOWER, then continue the route as usual.
+        Path backOut = line(flowerIn, flower).constant(flower.heading());
 
         boolean farSecond = route == Route.FULL || route == Route.THREE_TIPS;
         if (farSecond) {
@@ -200,12 +210,15 @@ public abstract class BiobuzzAuto extends OpMode {
             // arc's starting direction 4:24 - both ~9 degrees right of straight up), so there is
             // no sudden change of direction at the joint.
             toShoot2 = path(
+                    backOut,
                     line(flower, corridor).linear(flower.heading(), corridor.heading()),
                     curve(corridor, farCtrl, shootFar).constant(shootFar.heading()));
         } else {
             shot2 = shootNear;
             cell2 = cell1;
-            toShoot2 = line(flower, shootNear).linear(flower.heading(), shootNear.heading());
+            toShoot2 = path(
+                    backOut,
+                    line(flower, shootNear).linear(flower.heading(), shootNear.heading()));
         }
 
         // THREE_TIPS: after the 2nd tip the near CELL is raised again. Grab the Scoring-Side FLOWER

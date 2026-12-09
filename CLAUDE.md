@@ -40,7 +40,10 @@ missing from the robot configuration, so everything runs before the robot is bui
 | `ShotTable` | Flywheel RPM from Limelight ty (distance). Placeholder rows |
 | `RobotUtil` | Bulk reads, battery voltage, auto-to-TeleOp pose handoff |
 | `HardwareCheck` | Pit test: lists missing devices, spins motors one at a time, moves the turret, shows sensors |
-| `Turret` | Position servo `turret` (Control Hub servo port 0): aims the launcher at the HIVE tag; limits and center to tune |
+| `Turret` | Axon position servo `turret` (Control Hub servo port 0): aims the launcher at the HIVE tag, latency and parallax compensation, servo-speed model for onTarget(); limits and center to tune |
+| `GoalVision` | Limelight: finds our HIVE CELL tags (red 30-37, blue 38-45), distance (3D pose or trig), latency |
+| `AutoAim` | GoalVision + Turret + Launcher together: aims, sets hood/RPM from distance (Launcher.SHOT_TABLE), ready() gate |
+| `ShooterTurningTeleOp` | "Shooter Auto-Aim + Tuning": drive, auto-aim, hold-to-fire, builds the shot table |
 | `LauncherTuner` | Tunes flywheel PIDF and measures shot recovery |
 | `LimelightTest` | Shows what the Limelight sees |
 | `pedro/Constants`, `pedro/Tuning` | Pedro config (TODOs) and tuner registration (web page http://192.168.43.1:10158) |

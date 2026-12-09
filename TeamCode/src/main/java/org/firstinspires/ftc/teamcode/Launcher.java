@@ -6,6 +6,7 @@ import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 import com.qualcomm.robotcore.hardware.PIDFCoefficients;
+import com.qualcomm.robotcore.hardware.Servo;
 import com.qualcomm.robotcore.util.ElapsedTime;
 
 /**
@@ -43,10 +44,27 @@ public class Launcher {
     public static double FLY_I = 0.117; // TODO: tune - removes a steady speed shortfall
     public static double FLY_D = 0.0;   // usually not needed for a flywheel
     public static double FLY_F = 11.7;  // TODO: recompute from the real flywheel's measured max speed
+    // ---- Auto-aim additions ----
+    public static double IDLE_RPM = 1500;        // speed while the goal isn't in view
+    public static double HOOD_MIN = 0.0;         // TODO: hood servo safe limits
+    public static double HOOD_MAX = 1.0;
+    public static double HOOD_SETTLE_SEC = 0.15; // wait after a big hood move before firing
+    // {distance inches, hood servo position, flywheel RPM}, sorted by distance. TODO: measure.
+    public static double[][] SHOT_TABLE = {
+            { 30, 0.15, 2400 },
+            { 45, 0.25, 2650 },
+            { 60, 0.35, 2900 },
+            { 80, 0.45, 3250 },
+            { 100, 0.52, 3600 },
+            { 125, 0.58, 4000 },
+    };
     // ==================================================
 
     private final DcMotorEx flywheel;  // null when simulated
     private final DcMotor feeder;      // null if not configured
+    private final Servo hood;          // null if not configured (no hood = RPM only)
+    private double hoodPos = Double.NaN;
+    private final ElapsedTime hoodTimer = new ElapsedTime();
     private boolean spinning = false;
     private double targetRpm = TARGET_RPM;  // can change per shot (see ShotTable)
     private int shotsLeft = 0;
@@ -56,6 +74,7 @@ public class Launcher {
     public Launcher(HardwareMap hw) {
         flywheel = hw.tryGet(DcMotorEx.class, "launcher");  // TODO: match robot configuration
         feeder = hw.tryGet(DcMotor.class, "feeder");          // TODO: match robot configuration
+        hood = hw.tryGet(Servo.class, "hood");                // optional
         if (flywheel != null) {
             flywheel.setDirection(DcMotorSimple.Direction.FORWARD);  // TODO: must launch outward
             // RUN_USING_ENCODER lets setVelocity() hold a steady speed even as the battery drops.
@@ -104,18 +123,27 @@ public class Launcher {
         shotTimer.reset();
     }
 
+    private boolean manualFeed = false;
+
+    /**
+     * Hold-to-feed (TeleOp trigger). While on, the feeder runs whenever the flywheel is at speed.
+     * fire(n) is the counted version used by the auto.
+     */
+    public void feed(boolean on) { manualFeed = on; }
+
     /** Call every loop. */
     public void update() {
         if (flywheel != null) {
             if (USE_CUSTOM_PIDF && gainsChanged()) applyPIDF();  // picks up live edits from Panels
             flywheel.setVelocity(spinning ? targetRpm / 60.0 * TICKS_PER_REV : 0);
         }
-        boolean feeding = shotsLeft > 0 && isReady();
+        // Feed only at speed, so every piece leaves the same way.
+        boolean feeding = isReady() && (shotsLeft > 0 || manualFeed);
         if (feeder != null) feeder.setPower(feeding ? FEED_POWER : 0);
         // One piece leaves every SHOT_INTERVAL while feeding.
         // TODO: if the build team adds a sensor at the flywheel, count real shots instead.
         if (feeding && shotTimer.seconds() > SHOT_INTERVAL) {
-            shotsLeft--;
+            if (shotsLeft > 0) shotsLeft--;  // hold-to-feed doesn't count shots
             shotTimer.reset();
         } else if (!feeding) {
             shotTimer.reset();
@@ -138,4 +166,69 @@ public class Launcher {
     }
 
     public boolean isSimulated() { return flywheel == null; }
+
+    // ===================== AUTO-AIM METHODS (used by AutoAim) =====================
+
+    /** Returns {hood, rpm} for a distance, blending between SHOT_TABLE rows. */
+    public static double[] lookup(double distanceIn) {
+        double[][] t = SHOT_TABLE;
+        if (t.length == 0) return new double[] { HOOD_MIN, TARGET_RPM };
+        // Closer than the first row (or no distance yet): use the first row.
+        if (Double.isNaN(distanceIn) || distanceIn <= t[0][0]) return new double[] { t[0][1], t[0][2] };
+        int last = t.length - 1;
+        // Farther than the last row: use the last row.
+        if (distanceIn >= t[last][0]) return new double[] { t[last][1], t[last][2] };
+        // In between two rows: blend them. Halfway between rows = halfway between their values.
+        for (int i = 0; i < last; i++) {
+            double d0 = t[i][0], d1 = t[i + 1][0];
+            if (distanceIn >= d0 && distanceIn <= d1) {
+                double f = (d1 == d0) ? 0 : (distanceIn - d0) / (d1 - d0);  // 0..1
+                double hoodValue = t[i][1] + f * (t[i + 1][1] - t[i][1]);
+                double rpmValue  = t[i][2] + f * (t[i + 1][2] - t[i][2]);
+                return new double[] { hoodValue, rpmValue };
+            }
+        }
+        return new double[] { t[last][1], t[last][2] };
+    }
+
+    /** Set the hood and flywheel speed directly, and make sure the flywheel is spinning. */
+    public void set(double hoodPosition, double rpm) {
+        setHood(hoodPosition);
+        setTargetRpm(Math.max(0, rpm));
+        spinUp();
+    }
+
+    /** Look up hood + speed for this distance from SHOT_TABLE and apply them. */
+    public void setForDistance(double distanceIn) {
+        double[] s = lookup(distanceIn);
+        set(s[0], s[1]);
+    }
+
+    /** No target: keep the flywheel warm at IDLE_RPM so it's ready sooner. Hood stays put. */
+    public void idle() {
+        setTargetRpm(IDLE_RPM);
+        spinUp();
+    }
+
+    /** Flywheel at speed AND hood finished moving. */
+    public boolean ready() {
+        boolean hoodSettled = hood == null || hoodTimer.seconds() >= HOOD_SETTLE_SEC;
+        return isReady() && hoodSettled;
+    }
+
+    /** Last hood position sent (NaN before the first one). */
+    public double hoodPosition() { return hoodPos; }
+
+    /** Actual flywheel speed. Same as rpm(); AutoAim's telemetry uses this name. */
+    public double currentRpm() { return rpm(); }
+
+    /** Move the hood servo, kept inside HOOD_MIN..HOOD_MAX. */
+    private void setHood(double p) {
+        if (Double.isNaN(p)) return;
+        double lo = Math.min(HOOD_MIN, HOOD_MAX), hi = Math.max(HOOD_MIN, HOOD_MAX);
+        p = Math.max(lo, Math.min(hi, p));
+        if (Double.isNaN(hoodPos) || Math.abs(p - hoodPos) > 0.02) hoodTimer.reset();  // big move: wait to settle
+        if (hood != null && (Double.isNaN(hoodPos) || p != hoodPos)) hood.setPosition(p);
+        hoodPos = p;
+    }
 }

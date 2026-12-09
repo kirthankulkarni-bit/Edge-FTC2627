@@ -96,9 +96,11 @@ public abstract class BiobuzzAuto extends OpMode {
 
     private Follower follower;
     private Intake intake;
-    private Launcher launcher;
-    private TagAligner aligner;
-    private Turret turret;
+    // AutoAim = Limelight (GoalVision) + Turret + Launcher. Each loop it aims the turret at our
+    // HIVE tag and sets the flywheel speed (and hood) for the distance, from Launcher.SHOT_TABLE.
+    private AutoAim autoAim;
+    private Launcher launcher;  // = autoAim.launcher (shortcut)
+    private Turret turret;      // = autoAim.turret (shortcut)
 
     // X/Y ONLY default: preloads + park is the route that fully works without turning.
     private Route route = XY_ONLY ? Route.PRELOAD_PARK : Route.FULL;
@@ -108,7 +110,6 @@ public abstract class BiobuzzAuto extends OpMode {
     private Pose start, shootNear, flower, shootFar, park;
     private Path toShoot1, toFlower, toShoot2, toPark, parkFromStart, toFlower2, toShoot3;
     private Pose shot2;           // where the second batch is launched from
-    private int[] cell1, cell2;   // tag ID ranges {min, max}; the third shot reuses cell1
 
     private State state = State.START_DELAY;
     private State afterShot;      // where SHOOT_x goes next
@@ -127,9 +128,11 @@ public abstract class BiobuzzAuto extends OpMode {
         telemetry = PanelsView.joined(telemetry);  // telemetry also shows in Panels
         follower = Constants.create(hardwareMap);
         intake = new Intake(hardwareMap);
-        launcher = new Launcher(hardwareMap);
-        aligner = new TagAligner(hardwareMap);
-        turret = new Turret(hardwareMap);
+        autoAim = new AutoAim(hardwareMap);
+        autoAim.setAlliance(isRed() ? GoalVision.Alliance.RED : GoalVision.Alliance.BLUE);
+        autoAim.setEnabled(false);  // nothing moves or spins until START
+        launcher = autoAim.launcher;
+        turret = autoAim.turret;
         turret.center();  // start pointing straight ahead (inside the 18 in start size)
         intake.setCount(4);  // G304: exactly 4 preloads
         lastAllianceRed = isRed();
@@ -151,7 +154,7 @@ public abstract class BiobuzzAuto extends OpMode {
         telemetry.addData("Alliance", isRed() ? "RED" : "BLUE");
         telemetry.addData("Route (dpad L/R)", "%s%s", route, XY_ONLY ? "  (no-turn mode: only routes that work without turning)" : "");
         telemetry.addData("Start delay (dpad U/D)", "%.1f s", startDelay);
-        telemetry.addData("Limelight", aligner.available() ? "found" : "NOT configured - no aligning");
+        telemetry.addData("Limelight", autoAim.vision.available() ? "found" : "NOT configured - no aligning");
         telemetry.addData("Intake count", intake.countSource());
         telemetry.addData("Launcher", launcher.isSimulated() ? "SIMULATED (no 'launcher' motor)" : "real");
     }
@@ -177,10 +180,7 @@ public abstract class BiobuzzAuto extends OpMode {
         Pose farCtrl = pose(new double[]{FAR_CTRL[0], FAR_CTRL[1], 0});
         Pose sideLane = pose(SIDE_LANE);
 
-        // Tag clusters (Competition Manual 9.9). Red's first shot is the audience-side CELL;
-        // blue's route is rotated, so its first shot is at blue's far-side CELL.
-        int[] redNear = {34, 37}, redFar = {30, 33}, blueFar = {42, 45}, blueNear = {38, 41};
-        cell1 = isRed() ? redNear : blueFar;
+        // Which HIVE tags count as ours is handled by GoalVision (red 30-37, blue 38-45).
 
         // Short straight move off the wall. Constant heading: we only need to clear the wall.
         toShoot1 = line(start, shootNear).constant(shootNear.heading());
@@ -198,7 +198,6 @@ public abstract class BiobuzzAuto extends OpMode {
         boolean farSecond = route == Route.FULL || route == Route.THREE_TIPS;
         if (farSecond) {
             shot2 = shootFar;
-            cell2 = isRed() ? redFar : blueNear;
             // DRIFT FIX. One long arc that also turned 90 degrees made the wheels slip and the robot
             // swing wide toward the HIVE. Now it is two pieces:
             //   a) a STRAIGHT run up the open side corridor (x 16-24, far from the HIVE at x>=46).
@@ -215,7 +214,6 @@ public abstract class BiobuzzAuto extends OpMode {
                     curve(corridor, farCtrl, shootFar).constant(shootFar.heading()));
         } else {
             shot2 = shootNear;
-            cell2 = cell1;
             toShoot2 = path(
                     backOut,
                     line(flower, shootNear).linear(flower.heading(), shootNear.heading()));
@@ -282,8 +280,6 @@ public abstract class BiobuzzAuto extends OpMode {
         flower = pose(FLOWER);
         shootFar = pose(SHOOT_FAR);
         park = pose(PARK);
-        int[] redNear = {34, 37}, redFar = {30, 33}, blueFar = {42, 45}, blueNear = {38, 41};
-        cell1 = isRed() ? redNear : blueFar;
 
         toShoot1 = xy(start, shootNear);                                        // forward only
         toFlower = xy(shootNear, c(FLOWER[0], SHOOT_NEAR[1]), flower);          // strafe left, then forward
@@ -291,11 +287,9 @@ public abstract class BiobuzzAuto extends OpMode {
         boolean farSecond = route == Route.FULL || route == Route.THREE_TIPS;
         if (farSecond) {
             shot2 = shootFar;
-            cell2 = isRed() ? redFar : blueNear;
             toShoot2 = xy(flower, c(CORRIDOR[0], FLOWER[1]), c(CORRIDOR[0], SHOOT_FAR[1]), shootFar);
         } else {
             shot2 = shootNear;
-            cell2 = cell1;
             toShoot2 = xy(flower, c(FLOWER[0], SHOOT_NEAR[1]), shootNear);      // back, then strafe right
         }
 
@@ -323,7 +317,9 @@ public abstract class BiobuzzAuto extends OpMode {
         // we pause by switching the follower to hold() a pose instead.
         follower.update();
         intake.update();
-        launcher.update();
+        // Aims the turret at our tag, sets flywheel speed for the distance, and runs the
+        // flywheel + feeder (it calls launcher.update() itself).
+        autoAim.update();
 
         boolean driveDone = !follower.isBusy();
         boolean timedOut = stepTimer.seconds() > STEP_TIMEOUT_S;
@@ -333,7 +329,7 @@ public abstract class BiobuzzAuto extends OpMode {
         if (route != Route.THREE_TIPS && autoTimer.seconds() > PARK_BY_SECONDS
                 && state != State.TO_PARK && state != State.DONE) {
             intake.stop();
-            launcher.stop();
+            autoAim.setEnabled(false);  // flywheel off, turret holds
             Pose here = follower.pose();
             follower.follow(XY_ONLY
                     ? line(here, park).constant(here.heading())   // late-match fallback: no turn
@@ -350,7 +346,7 @@ public abstract class BiobuzzAuto extends OpMode {
                         next(State.TO_PARK);
                     } else {
                         follower.follow(toShoot1);
-                        launcher.spinUp();  // spin up while driving so it's ready on arrival
+                        autoAim.setEnabled(true);  // spin up + start aiming while driving
                         next(State.TO_SHOOT_1);
                     }
                 }
@@ -361,13 +357,13 @@ public abstract class BiobuzzAuto extends OpMode {
                 if (driveDone || timedOut) beginAlign(shootNear, State.ALIGN_1);
                 break;
             case ALIGN_1:
-                if (aligned(cell1)) shoot(State.SHOOT_1,
+                if (aligned()) shoot(State.SHOOT_1,
                         route == Route.PRELOAD_PARK ? State.TO_PARK : State.TO_FLOWER);
                 break;
             case SHOOT_1:
                 if (shotFinished()) {
                     if (afterShot == State.TO_PARK) {
-                        launcher.stop();
+                        autoAim.setEnabled(false);
                         follower.follow(toPark);
                         next(State.TO_PARK);
                     } else {
@@ -396,7 +392,7 @@ public abstract class BiobuzzAuto extends OpMode {
                 if (driveDone || timedOut) beginAlign(shot2, State.ALIGN_2);
                 break;
             case ALIGN_2:
-                if (aligned(cell2)) shoot(State.SHOOT_2,
+                if (aligned()) shoot(State.SHOOT_2,
                         route == Route.THREE_TIPS ? State.TO_FLOWER_2 : State.TO_PARK);
                 break;
             case SHOOT_2:
@@ -406,7 +402,7 @@ public abstract class BiobuzzAuto extends OpMode {
                         intake.start();
                         next(State.TO_FLOWER_2);
                     } else {
-                        launcher.stop();
+                        autoAim.setEnabled(false);
                         follower.follow(toPark);
                         next(State.TO_PARK);
                     }
@@ -428,11 +424,11 @@ public abstract class BiobuzzAuto extends OpMode {
                 if (driveDone || timedOut) beginAlign(shootNear, State.ALIGN_3);
                 break;
             case ALIGN_3:
-                if (aligned(cell1)) shoot(State.SHOOT_3, State.DONE);
+                if (aligned()) shoot(State.SHOOT_3, State.DONE);
                 break;
             case SHOOT_3:
                 if (shotFinished()) {
-                    launcher.stop();
+                    autoAim.setEnabled(false);
                     follower.stop();
                     next(State.DONE);  // no time left to park: AUTO ends around here
                 }
@@ -469,7 +465,9 @@ public abstract class BiobuzzAuto extends OpMode {
 
     @Override
     public void stop() {
-        aligner.stop();
+        autoAim.setEnabled(false);
+        autoAim.update();  // send the stop to the flywheel
+        autoAim.vision.stop();
         RobotUtil.lastAutoPose = follower.pose();  // hand off to TeleOp
     }
 
@@ -479,7 +477,7 @@ public abstract class BiobuzzAuto extends OpMode {
         intake.stop();
         // No beam-break on the robot yet: nothing was counted, so assume the intake filled up.
         if (!intake.hasSensor()) intake.setCount(Intake.MAX_PIECES);
-        launcher.spinUp();  // spin up on the way to the shooting spot
+        autoAim.setEnabled(true);  // spin up + aim on the way to the shooting spot
         follower.follow(toShoot);
         next(nextState);
     }
@@ -511,28 +509,27 @@ public abstract class BiobuzzAuto extends OpMode {
     }
 
     /**
-     * One step of AprilTag alignment. Returns true when it's time to shoot.
-     * Uses tx (the tag's left/right angle) only, so no field-coordinate conversion is needed.
+     * One step of aiming before a shot. Returns true when it's time to shoot.
+     * AutoAim (run every loop) already turns the turret and sets the flywheel speed from the
+     * distance to our tag; here we only decide WHEN to fire.
      */
-    private boolean aligned(int[] cell) {
-        if (!aligner.available()) return true;               // no camera: shoot at the planned pose
-        if (stepTimer.seconds() > ALIGN_TIMEOUT) return true; // never let vision cost us the shot
+    private boolean aligned() {
+        if (!autoAim.vision.available()) return true;          // no camera: shoot at the planned pose
+        if (stepTimer.seconds() > ALIGN_TIMEOUT) return true;  // never let vision cost us the shot
 
-        double[] t = aligner.target(cell[0], cell[1]);
-        if (t == null) return false;  // tag not seen yet: keep holding, wait (until timeout)
+        GoalVision.Shot shot = autoAim.lastShot();
+        if (!shot.valid) return false;  // tag not seen yet: keep holding, wait (until timeout)
 
-        // Set the flywheel speed for how far away the CELL really is (it spins up while we turn).
-        launcher.setTargetRpm(ShotTable.rpmFor(t[1]));
-        // Turret on the robot: aim the turret at the tag instead of turning the robot.
-        // Works in both modes, and is the only aiming in X/Y-only mode.
+        // Turret: fire once turret, hood and flywheel are all on target for a few loops in a row.
         if (turret.available()) {
-            if (turret.aim(t[0] - CAMERA_TX_OFFSET_DEG)) return ++stableLoops >= ALIGN_STABLE_LOOPS;
+            if (autoAim.ready()) return ++stableLoops >= ALIGN_STABLE_LOOPS;
             stableLoops = 0;
             return false;
         }
-        if (XY_ONLY) return true;  // no turret and no turning: just use the tag for flywheel speed, then shoot
+        if (XY_ONLY) return true;  // no turret and no turning: the tag only set the flywheel speed
 
-        double error = t[0] - CAMERA_TX_OFFSET_DEG;
+        // No turret: turn the whole robot toward the tag.
+        double error = shot.tx - CAMERA_TX_OFFSET_DEG;
         if (Math.abs(error) < ALIGN_TOLERANCE_DEG) {
             return ++stableLoops >= ALIGN_STABLE_LOOPS;  // must stay on target a few loops
         }

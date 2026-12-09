@@ -33,11 +33,9 @@ missing from the robot configuration, so everything runs before the robot is bui
 |------|------------|
 | `BiobuzzAuto` (+ `BiobuzzAutoRed` / `BiobuzzAutoBlue`) | Main auto. Routes FULL / THREE_TIPS / NEAR_TWICE / PRELOAD_PARK / PARK_ONLY and a start delay, picked with the dpad in INIT. Path drawn in `paths/biobuzz-red-auto.pp` |
 | `DriveTeleOp` ("Drive TeleOp") | **Current main TeleOp**: drive, R2 slow mode, odometry reset, intake toggle/reverse. Autos queue it next |
-| `BiobuzzTeleOp` | Full TeleOp for later: Drive TeleOp's controls + launcher, Limelight auto-aim, field-centric, rumble alerts |
+| `BiobuzzTeleOp` | Full TeleOp: Drive TeleOp controls + AutoAim (hold driver LB), launcher, turret, field-centric, rumble alerts. Sticks reversed (DRIVE_REVERSED) |
 | `Intake` | Counts POLLEN (beam-break `intakeBeam`), never holds more than 4 (G407) |
 | `Launcher` | Flywheel (`launcher`) + feeder (`feeder`), velocity PIDF |
-| `TagAligner` | Limelight (`limelight`) AprilTag tx/ty for our CELLs |
-| `ShotTable` | Flywheel RPM from Limelight ty (distance). Placeholder rows |
 | `RobotUtil` | Bulk reads, battery voltage, auto-to-TeleOp pose handoff |
 | `HardwareCheck` | Pit test: lists missing devices, spins motors one at a time, moves the turret, shows sensors |
 | `Turret` | Axon position servo `turret` (Control Hub servo port 0): aims the launcher at the HIVE tag, latency and parallax compensation, servo-speed model for onTarget(); limits and center to tune |

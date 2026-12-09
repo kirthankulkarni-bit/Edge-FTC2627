@@ -19,7 +19,7 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
  *   Control Hub I2C bus 1: pinpoint
  *
  * GAMEPAD 1 - DRIVER (Start + A to assign; PlayStation: Options + Cross)
- *   Left stick          = forward/back and strafe
+ *   Left stick          = forward/back and strafe (REVERSED: see DRIVE_REVERSED)
  *   Right stick X       = turn
  *   Hold R2             = slow mode (35%)
  *   Start / Options     = reset the odometry position to (0, 0, 0 deg)
@@ -38,6 +38,9 @@ public class DriveTeleOp extends LinearOpMode {
     // Motor directions: goBILDA mecanum usually needs the LEFT side reversed.
     private static final DcMotorSimple.Direction LEFT_DIRECTION = DcMotorSimple.Direction.REVERSE;
     private static final DcMotorSimple.Direction RIGHT_DIRECTION = DcMotorSimple.Direction.FORWARD;
+    // true = stick directions reversed: stick UP drives BACKWARD, stick RIGHT strafes LEFT
+    // (the other end of the robot is the front). Turning is unchanged.
+    private static final boolean DRIVE_REVERSED = true;
     private static final double STRAFE_DIRECTION = -1.0; // our fix for inverted strafing; +1 if it goes the wrong way
     private static final double TURN_DIRECTION = 1.0;    // -1 if turning goes the wrong way
     private static final double STRAFE_BOOST = 1.15;     // mecanum strafes slower; a small boost evens it out
@@ -99,6 +102,10 @@ public class DriveTeleOp extends LinearOpMode {
             // ---------------- DRIVE (gamepad 1)
             double drive  = -gamepad1.left_stick_y;  // stick up is negative, so flip it
             double strafe =  gamepad1.left_stick_x * STRAFE_DIRECTION * STRAFE_BOOST;
+            if (DRIVE_REVERSED) {  // drive "backwards" from the controller's view
+                drive = -drive;
+                strafe = -strafe;
+            }
             double turn   =  gamepad1.right_stick_x * TURN_DIRECTION;
             boolean slow  = gamepad1.right_trigger > TRIGGER_PRESSED;  // R2
             double speed  = slow ? SPEED_SLOW : SPEED_NORMAL;

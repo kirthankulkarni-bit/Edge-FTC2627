@@ -66,7 +66,7 @@ public class Launcher {
     private double hoodPos = Double.NaN;
     private final ElapsedTime hoodTimer = new ElapsedTime();
     private boolean spinning = false;
-    private double targetRpm = TARGET_RPM;  // can change per shot (see ShotTable)
+    private double targetRpm = TARGET_RPM;  // can change per shot (AutoAim sets it from SHOT_TABLE)
     private int shotsLeft = 0;
     private final ElapsedTime spinTimer = new ElapsedTime();
     private final ElapsedTime shotTimer = new ElapsedTime();
@@ -100,7 +100,7 @@ public class Launcher {
                 || appliedPIDF[2] != FLY_D || appliedPIDF[3] != FLY_F;
     }
 
-    /** Change the speed for the next shots, e.g. from ShotTable. TARGET_RPM is the default. */
+    /** Change the speed for the next shots, e.g. from SHOT_TABLE via AutoAim. TARGET_RPM is the default. */
     public void setTargetRpm(double rpm) { targetRpm = rpm; }
 
     public double targetRpm() { return targetRpm; }

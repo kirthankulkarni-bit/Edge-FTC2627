@@ -36,6 +36,7 @@ import java.util.Locale;
 public class ShooterTurningTeleOp extends OpMode {
 
     // Drive (same values as Drive TeleOp)
+    private static final boolean DRIVE_REVERSED = true;  // same as Drive/BIOBUZZ TeleOp
     private static final double STRAFE_DIRECTION = -1.0;
     private static final double STRAFE_BOOST = 1.15;
     private static final double INPUT_GAIN = 1.25;
@@ -84,6 +85,10 @@ public class ShooterTurningTeleOp extends OpMode {
         // ---------- drive ----------
         double drive  = -gamepad1.left_stick_y;
         double strafe =  gamepad1.left_stick_x * STRAFE_DIRECTION * STRAFE_BOOST;
+        if (DRIVE_REVERSED) {  // same reversed sticks as the match TeleOps
+            drive = -drive;
+            strafe = -strafe;
+        }
         double turn   =  gamepad1.right_stick_x;
         double fl = (drive + strafe + turn) * INPUT_GAIN;
         double bl = (drive - strafe + turn) * INPUT_GAIN;

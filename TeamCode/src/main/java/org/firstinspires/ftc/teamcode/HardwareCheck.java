@@ -61,7 +61,7 @@ public class HardwareCheck extends LinearOpMode {
         Turret turret = new Turret(hardwareMap);
         Limelight3A limelight = hardwareMap.tryGet(Limelight3A.class, "limelight");
         if (limelight != null) {
-            limelight.pipelineSwitch(TagAligner.PIPELINE);
+            limelight.pipelineSwitch(GoalVision.PIPELINE);
             limelight.start();
         }
 

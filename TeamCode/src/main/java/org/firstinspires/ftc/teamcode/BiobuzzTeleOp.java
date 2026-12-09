@@ -16,20 +16,21 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
  * use "Drive TeleOp". Controls that both share are the same in both.
  *
  * DRIVER (gamepad 1)
- *   Left stick            = drive / strafe
+ *   Left stick            = drive / strafe   (REVERSED: see DRIVE_REVERSED)
  *   Right stick X         = turn
  *   Hold R2               = slow mode (35%)
  *   Start / Options       = reset odometry to (0, 0, 0 deg) - also the field-centric "forward":
  *                           point the robot AWAY from you, then press
  *   Back / Share          = field-centric ON/OFF (needs the Pinpoint)
- *   Left bumper (hold)    = auto-aim at our HIVE's AprilTags + set launcher speed for the distance
- *                           (turns the TURRET if there is one, otherwise turns the robot)
+ *   Left bumper (hold)    = AUTO-AIM (AutoAim): turret tracks our HIVE tag, flywheel + hood set
+ *                           for the distance (Launcher.SHOT_TABLE). No turret = turns the robot.
  *
  * OPERATOR (gamepad 2)
  *   A / Cross             = intake on / off (stops by itself at 4 POLLEN if a beam-break is fitted)
  *   Hold B / Circle       = intake in reverse (clears jams)
  *   Y / Triangle          = spin up launcher       X / Square = stop launcher
- *   Right bumper          = launch everything we hold (waits until the flywheel is at speed)
+ *   Right bumper          = launch everything we hold (waits until the flywheel is at speed;
+ *                           screen shows READY when auto-aim says turret + flywheel are on target)
  *   Dpad up / down        = fix the POLLEN count
  *   Dpad left / right     = nudge the turret       Back / Share = turret straight ahead
  *
@@ -45,6 +46,10 @@ public class BiobuzzTeleOp extends LinearOpMode {
 
     // ================= TUNING SECTION =================
     // Drive (same feel as Drive TeleOp)
+    // true = stick directions reversed: stick UP drives the robot BACKWARD and stick RIGHT strafes
+    // LEFT (for driving with the other end of the robot as the front). Turning is unchanged.
+    // Only applies in robot-centric mode; field-centric already uses the driver's view.
+    private static final boolean DRIVE_REVERSED = true;
     private static final double STRAFE_DIRECTION = -1.0; // our fix for inverted strafing; +1 if it goes the wrong way
     private static final double TURN_DIRECTION = 1.0;
     private static final double INPUT_GAIN = 1.25;  // our fix for TeleOp feeling slow
@@ -88,9 +93,10 @@ public class BiobuzzTeleOp extends LinearOpMode {
         }
 
         Intake intake = new Intake(hardwareMap);
-        Launcher launcher = new Launcher(hardwareMap);
-        TagAligner aligner = new TagAligner(hardwareMap);
-        Turret turret = new Turret(hardwareMap);  // servo port 0 "turret"
+        // AutoAim = Limelight (GoalVision) + Turret + Launcher working together.
+        AutoAim autoAim = new AutoAim(hardwareMap);
+        Launcher launcher = autoAim.launcher;
+        Turret turret = autoAim.turret;  // servo port 0 "turret"
         turret.center();
         // The Pinpoint keeps its heading from AUTO (we don't reset it here), so field-centric
         // works right away if the driver zeroes it once.
@@ -102,10 +108,11 @@ public class BiobuzzTeleOp extends LinearOpMode {
         while (opModeInInit()) {
             if (gamepad1.x) red = true;
             if (gamepad1.b) red = false;
+            autoAim.setAlliance(red ? GoalVision.Alliance.RED : GoalVision.Alliance.BLUE);
             double volts = RobotUtil.batteryVoltage(hardwareMap);
             telemetry.addData("Alliance (X red / B blue)", red ? "RED" : "BLUE");
             telemetry.addData("Battery", "%.2f V%s", volts, volts < RobotUtil.LOW_BATTERY_VOLTS ? "  LOW - SWAP IT" : "");
-            telemetry.addData("Limelight", aligner.available() ? "found" : "not configured - no auto-aim");
+            telemetry.addData("Limelight", autoAim.vision.available() ? "found" : "not configured - no auto-aim");
             telemetry.addData("Pinpoint", pinpoint != null ? "found" : "not configured - robot-centric only");
             telemetry.addData("Last auto ended at", RobotUtil.lastAutoPose == null ? "none" : RobotUtil.lastAutoPose.toString());
             telemetry.update();
@@ -129,6 +136,10 @@ public class BiobuzzTeleOp extends LinearOpMode {
             // ---------------- DRIVE (gamepad 1)
             double stickFwd   = -gamepad1.left_stick_y;
             double stickRight =  gamepad1.left_stick_x;
+            if (DRIVE_REVERSED && !fieldCentric) {  // drive "backwards" from the controller's view
+                stickFwd = -stickFwd;
+                stickRight = -stickRight;
+            }
             double turn       =  gamepad1.right_stick_x * TURN_DIRECTION;
 
             // Field-centric: "up on the stick" always means "away from the driver",
@@ -152,20 +163,21 @@ public class BiobuzzTeleOp extends LinearOpMode {
             }
             double strafe = right * STRAFE_DIRECTION * STRAFE_BOOST;
 
-            // Auto-aim replaces the driver's turn while held, if a tag of OUR HIVE is visible.
-            // Either of our CELLs: red 30-37, blue 38-45. It also sets the launcher speed
-            // for the distance (ShotTable), so the operator just presses fire.
+            // AUTO-AIM (hold left bumper): AutoAim reads the Limelight, turns the turret onto our
+            // HIVE tag and sets flywheel + hood for the distance. It also runs the launcher.
+            boolean aiming = gamepad1.left_bumper;
             String aim = "off";
-            if (gamepad1.left_bumper) {
-                double[] t = red ? aligner.target(30, 37) : aligner.target(38, 45);
-                if (t != null) {
-                    // With a turret, the turret aims and the driver keeps full control of turning.
-                    if (turret.available()) turret.aim(t[0] - CAMERA_TX_OFFSET_DEG);
-                    else turn = clamp(AIM_KP * (t[0] - CAMERA_TX_OFFSET_DEG), AIM_MAX_TURN);
-                    if (!firing) launcher.setTargetRpm(ShotTable.rpmFor(t[1]));  // don't change speed mid-volley
-                    aim = String.format("tx %.1f  ty %.1f", t[0], t[1]);
+            if (aiming) {
+                autoAim.setEnabled(true);
+                autoAim.update();
+                GoalVision.Shot shot = autoAim.lastShot();
+                if (shot.valid) {
+                    // No turret: turn the whole robot toward the tag instead.
+                    if (!turret.available()) turn = clamp(AIM_KP * (shot.tx - CAMERA_TX_OFFSET_DEG), AIM_MAX_TURN);
+                    aim = String.format("tag %d  %.0f in  %s", shot.tagId, shot.distanceIn,
+                            autoAim.ready() ? "READY" : "aiming...");
                 } else {
-                    aim = "no tag";
+                    aim = shot.status;
                 }
             }
 
@@ -208,9 +220,12 @@ public class BiobuzzTeleOp extends LinearOpMode {
             }
 
             // Turret (operator): dpad left/right nudges it, Back/Share points it straight ahead.
-            if (gamepad2.dpad_right) turret.nudge(Turret.NUDGE);
-            if (gamepad2.dpad_left) turret.nudge(-Turret.NUDGE);
-            if (gamepad2.back) turret.center();
+            // (Manual turret control only when auto-aim isn't driving it.)
+            if (!aiming) {
+                if (gamepad2.dpad_right) turret.nudge(Turret.NUDGE);
+                if (gamepad2.dpad_left) turret.nudge(-Turret.NUDGE);
+                if (gamepad2.back) turret.center();
+            }
             // While firing, every piece that leaves the launcher is no longer held.
             if (firing) {
                 intake.setCount(launcher.shotsLeft());
@@ -224,7 +239,11 @@ public class BiobuzzTeleOp extends LinearOpMode {
             lastDown = gamepad2.dpad_down;
 
             intake.update();
-            launcher.update();
+            // AutoAim already ran the launcher this loop while aiming; otherwise run it here.
+            if (!aiming) {
+                launcher.update();
+                turret.hold();
+            }
 
             // ---------------- ALERTS
             if (intake.isFull() && !wasFull) {
@@ -265,7 +284,7 @@ public class BiobuzzTeleOp extends LinearOpMode {
             telemetry.addData("Battery / loop", "%.2f V / %.0f ms", volts, loopMs);
             telemetry.update();
         }
-        aligner.stop();
+        autoAim.vision.stop();
     }
 
     private static double clamp(double v, double limit) {

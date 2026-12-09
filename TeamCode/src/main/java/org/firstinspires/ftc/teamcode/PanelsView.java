@@ -15,7 +15,7 @@ import org.firstinspires.ftc.robotcore.external.Telemetry;
  * To open Panels: connect the laptop to the robot's Wi-Fi and go to http://192.168.43.1:8001
  *   - Field tab:      robot (blue), where it's been (green trail), planned path (orange)
  *   - Telemetry tab:  the same lines as the Driver Hub
- *   - Configurables:  live-edit the numbers in Launcher, Intake and TagAligner while the
+ *   - Configurables:  live-edit the numbers in Launcher, Turret, GoalVision and Intake while the
  *                     robot runs (copy good values into the code afterwards - they reset
  *                     when the app restarts)
  * Panels uses Pedro's coordinates (inches, corner origin) because of setOffsets() below.
